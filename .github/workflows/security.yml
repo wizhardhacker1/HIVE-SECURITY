@@ -37,10 +37,24 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
       - name: Materialize the withdrawn historical key for scanning
         run: python3 scripts/materialize_historical_keys.py "${RUNNER_TEMP}/historical-keys"
+      - name: Prove a different data/.hms.key is flagged
+        run: python3 scripts/check_gitleaks_key_allowlist.py ./gitleaks
       - name: Scan full git history
-        run: ./gitleaks detect --source . --redact --exit-code 1 --config .gitleaks.toml --verbose
+        run: |
+          set -euo pipefail
+          report="${RUNNER_TEMP}/gitleaks-history.json"
+          ./gitleaks detect --source . --exit-code 0 --config .gitleaks.toml \
+            --report-format json --report-path "$report" >/dev/null
+          python3 scripts/gitleaks_gate.py "$report"
+          rm -f "$report"
       - name: Scan the historical key blob
-        run: ./gitleaks detect --no-git --source "${RUNNER_TEMP}/historical-keys" --redact --exit-code 1 --config .gitleaks.toml --verbose
+        run: |
+          set -euo pipefail
+          report="${RUNNER_TEMP}/gitleaks-historical.json"
+          ./gitleaks detect --no-git --source "${RUNNER_TEMP}/historical-keys" --exit-code 0 \
+            --config .gitleaks.toml --report-format json --report-path "$report" >/dev/null
+          python3 scripts/gitleaks_gate.py "$report"
+          rm -f "$report"
 
   semgrep:
     name: semgrep
@@ -107,6 +121,18 @@ jobs:
           trivyignores: security/trivyignore
       - name: Gate dependency findings
         run: python3 scripts/trivy_gate.py security/trivyignore trivy-fs.json
+      - name: Trivy config scan of Dockerfiles and compose files
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: scan-src/HIVE_SECURITY_DOCKER_PODMAN_0_7_45/HIVE_SECURITY_DOCKER_PODMAN_0_7_45
+          scanners: misconfig
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          format: json
+          output: trivy-config.json
+      - name: Gate Dockerfile and compose misconfigurations
+        run: python3 scripts/trivy_gate.py security/trivyignore trivy-config.json
       - name: Build and scan the HIVE image
         run: |
           set -euo pipefail
@@ -197,4 +223,4 @@ jobs:
       - name: Install the locked runtime
         run: python -m pip install --require-hashes -r requirements/runtime.lock
       - name: Security control tests
-        run: python -m unittest tests.test_security_controls
+        run: python -m unittest tests.test_security_controls tests.test_scan_gates

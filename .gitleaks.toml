@@ -1,0 +1,13 @@
+title = "HIVE SECURITY gitleaks config"
+
+[extend]
+useDefault = true
+
+# The only allowlisted secret is the withdrawn installer Fernet key.
+# Every historical copy is the same 44-byte file. Its git blob id is
+# f76f4cb3e4fa54a1f355fd0e2a07f1fe3a965bce. The key bytes are not stored
+# in this file. Gitleaks does not open zip members, so the history job
+# extracts that member and scans it here. Any other path still fails.
+[[allowlists]]
+description = "Withdrawn Windows installer .hms.key blob still present in git history"
+paths = ['''(^|/)data/\.hms\.key$''']

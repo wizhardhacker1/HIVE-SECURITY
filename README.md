@@ -836,6 +836,10 @@ Security controls include:
 - Encrypted scanner credentials
 - Encrypted integration secrets
 - Audit logging
+- Per-install encryption keys (release archives do not ship a key or a database)
+- One-time first-run setup token
+
+Operator and maintainer notes: [SECURITY.md](SECURITY.md), [docs/key-management.md](docs/key-management.md), [docs/deployment-security.md](docs/deployment-security.md), and [docs/security-settings.md](docs/security-settings.md).
 
 ---
 

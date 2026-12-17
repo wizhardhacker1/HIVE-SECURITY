@@ -1,0 +1,10 @@
+# Trivy exceptions for this repository.
+# There are none. A future exception must be one vulnerability id, an expiry,
+# and a reason on the following comment line:
+#   CVE-YYYY-NNNN exp:YYYY-MM-DD
+#   # reason: ...
+# The date is the last day the exception is valid (UTC). scripts/trivy_gate.py
+# rejects a line with no expiry and an expiry that has already passed.
+# Do not add an entry to hide an unfixed finding. Unfixed HIGH results are
+# reported and do not fail the gate. Every CRITICAL result fails, and every
+# HIGH or CRITICAL result with a fixed version fails.

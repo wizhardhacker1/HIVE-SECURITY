@@ -25,6 +25,7 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 from app.providers import fetch_provider, test_provider, send_test
 from app import hms_security
+from app import logutil
 
 ROOT=Path(__file__).resolve().parent.parent
 DATA=Path(os.getenv('HMS_DATA_DIR',Path(os.getenv('LOCALAPPDATA',ROOT))/'HiveMindSecurity'/'data' if os.getenv('LOCALAPPDATA') else ROOT/'data'))
@@ -562,8 +563,10 @@ def dec(v:str)->str:
 def enc_bytes(v:bytes)->bytes:return Fernet(key()).encrypt(v)
 def dec_bytes(v:bytes)->bytes:return Fernet(key()).decrypt(v)
 def audit(action,detail=''):
- actor=CURRENT_USER.get(); ip=CURRENT_IP.get()
- with conn() as c:c.execute('insert into audit(action,detail,actor,source_ip) values(?,?,?,?)',(action,str(detail)[:4000],actor,ip))
+ actor=CURRENT_USER.get(); ip=CURRENT_IP.get(); safe=logutil.redact(detail)[:4000]
+ with conn() as c:c.execute('insert into audit(action,detail,actor,source_ip) values(?,?,?,?)',(action,safe,actor,ip))
+ try:logutil.logger().info('audit action=%s actor=%s ip=%s detail=%s',action,actor,ip,detail)
+ except Exception:pass
 
 def init_db():
  with conn() as c:c.executescript('''
@@ -629,6 +632,7 @@ def init_db():
  if 'created_by' not in sched_cols:c.execute("alter table scheduled_scans add column created_by TEXT DEFAULT ''")
  c.commit()
  hms_security.ensure_ready()
+logutil.configure(DATA)
 init_db()
 
 class Task(BaseModel): title:str; owner:str=''; team:str='blue'; status:str='open'; priority:str='medium'
@@ -893,7 +897,7 @@ def _get_scan_credential(username:str)->dict:
  if not username:return {}
  with conn() as c:r=c.execute('select * from scan_credentials where username=?',(username,)).fetchone()
  if not r:return {}
- d=dict(r);d['secret']=dec(d.pop('secret_enc',''));d['private_key']=dec(d.pop('key_enc',''));return d
+ d=dict(r);d['secret']=dec(d.pop('secret_enc',''));d['private_key']=dec(d.pop('key_enc',''));logutil.remember(d.get('secret') or '');logutil.remember(d.get('private_key') or '');return d
 
 @app.get('/',response_class=HTMLResponse)
 def home():return (STATIC/'index.html').read_text(encoding='utf-8')
@@ -1524,7 +1528,7 @@ async def _ollama_findings(text:str)->tuple[list[dict],str]:
   async with httpx.AsyncClient(timeout=90) as c:
    r=await c.post(url,json={'model':model,'stream':False,'messages':[{'role':'user','content':prompt}],'format':'json'});r.raise_for_status();d=r.json();content=((d.get('message') or {}).get('content') or '{}');obj=json.loads(content);rows=obj.get('findings',[]) if isinstance(obj,dict) else []
   return [x for x in rows[:100] if isinstance(x,dict) and x.get('title')],f'{model} local'
- except Exception as e:return [],f'unavailable: {str(e)[:160]}'
+ except Exception as e:logutil.log_failure('ollama.findings',e);return [],'unavailable'
 
 async def _hybrid_findings(text:str)->tuple[list[dict],str]:
  structured=_structured_findings(text);fallback=_heuristic_findings(text) if not structured else []
@@ -1556,7 +1560,7 @@ async def ai_status():
  try:
   async with httpx.AsyncClient(timeout=3) as c:r=await c.get(OLLAMA_BASE+'/api/tags');r.raise_for_status();names=[x.get('name','') for x in r.json().get('models',[])]
   return {'available':True,'endpoint':OLLAMA_BASE,'model':OLLAMA_MODEL,'installed_models':names,'privacy':'Report content is sent only to the configured Ollama service. The default endpoint is loopback.'}
- except Exception as e:return {'available':False,'endpoint':OLLAMA_BASE,'model':OLLAMA_MODEL,'detail':str(e)[:180]}
+ except Exception as e:logutil.log_failure('ollama.status',e);return {'available':False,'endpoint':OLLAMA_BASE,'model':OLLAMA_MODEL,'detail':'OLLAMA_UNAVAILABLE'}
 @app.get('/api/pentest-reports')
 def pentest_reports():
  with conn() as c:return [dict(x) for x in c.execute('select id,name,client,original_filename,sha256,parser,ai_status,finding_count,uploaded_by,created_at from pentest_reports order by created_at desc').fetchall()]
@@ -2336,12 +2340,12 @@ async def integration_data(iid:str,limit:int=50):
  cfg=get_cfg(iid)
  if not cfg:raise HTTPException(400,'Integration is not configured')
  try:return await fetch_provider(iid,cfg,limit)
- except Exception as e:raise HTTPException(502,str(e)[:800])
+ except Exception as e:logutil.log_failure('integration.data',e,integration=iid);raise HTTPException(502,str(e)[:800])
 @app.post('/api/integrations/{iid}/send-test')
 async def send_notification_test(iid:str,x:NotificationTest):
  cfg=get_cfg(iid)
  try:detail=await send_test(iid,cfg,x.message);audit('integration.send_test',iid);return {'ok':True,'detail':detail}
- except Exception as e:raise HTTPException(502,str(e)[:800])
+ except Exception as e:logutil.log_failure('integration.send_test',e,integration=iid);raise HTTPException(502,str(e)[:800])
 
 
 # OSIRIS Intelligence integration -------------------------------------------
@@ -2596,7 +2600,7 @@ def _credentialed_scan(host:str,cred:dict)->tuple[dict,list[dict]]:
     # no sudo, no package changes: read-only package status
     pass
    return ({'status':'ok','type':'ssh','username':user,'inventory':data},find)
-  except Exception as e:return ({'status':'failed','type':'ssh','error':str(e)[:500]},[])
+  except Exception as e:logutil.log_failure('ssh.failed',e,host=host);return ({'status':'failed','type':'ssh','error':str(e)[:500]},[])
  if ctype=='winrm':
   try:
    import winrm
@@ -2611,7 +2615,7 @@ def _credentialed_scan(host:str,cred:dict)->tuple[dict,list[dict]]:
    r=ses.run_ps(ps);text=(r.std_out+r.std_err).decode(errors='replace')[:20000]
    if '"EnableSMB1Protocol":  true' in text.lower().replace('true','true'):pass
    return ({'status':'ok' if r.status_code==0 else 'partial','type':'winrm','username':uname,'inventory':text},find)
-  except Exception as e:return ({'status':'failed','type':'winrm','error':str(e)[:500]},[])
+  except Exception as e:logutil.log_failure('winrm.failed',e,host=host);return ({'status':'failed','type':'winrm','error':str(e)[:500]},[])
  return ({'status':'unsupported'},[])
 def _scan_report_pdf(scan:dict,result:dict)->bytes:
  buf=BytesIO();styles=getSampleStyleSheet();styles.add(ParagraphStyle(name='Tiny',parent=styles['BodyText'],fontSize=7,leading=9,textColor=colors.grey));doc=SimpleDocTemplate(buf,pagesize=letter,rightMargin=.55*inch,leftMargin=.55*inch,topMargin=.55*inch,bottomMargin=.55*inch,title='Hive Mind Security Pentest Scan Report');story=[]
@@ -3361,7 +3365,7 @@ async def _ollama_report_draft(project_id:str)->tuple[dict,str]:
   async with httpx.AsyncClient(timeout=180) as c:
    r=await c.post(OLLAMA_BASE+'/api/chat',json={'model':OLLAMA_MODEL,'stream':False,'messages':[{'role':'user','content':prompt}],'format':'json'});r.raise_for_status();obj=json.loads(((r.json().get('message') or {}).get('content') or '{}'))
   return {k:str(obj.get(k,'')) for k in PENTEST_REPORT_SECTIONS},OLLAMA_MODEL+' local - grounded draft'
- except Exception as e:return {},f'unavailable: {str(e)[:180]}'
+ except Exception as e:logutil.log_failure('ollama.draft',e);return {},'unavailable'
 
 def _severity_counts(findings):
  out={k:0 for k in ['critical','high','medium','low','info']}
@@ -3918,7 +3922,8 @@ async def _automatic_backup_loop():
    else:
     await asyncio.to_thread(_prune_auto_backups,AUTO_BACKUP_KEEP)
   except Exception as e:
-   try:audit('backup.auto.failed',str(e)[:500])
+   logutil.log_failure('backup.auto',e)
+   try:audit('backup.auto.failed','BACKUP_FAILED')
    except Exception:pass
   await asyncio.sleep(60*60)
 

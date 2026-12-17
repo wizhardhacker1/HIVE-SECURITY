@@ -2799,6 +2799,67 @@ def pentest_scan_detail(scan_id:str):
  if not r:raise HTTPException(404,'Scan not found.')
  d=dict(r);d['result']=json.loads(dec(d.pop('result_enc','')) or '{}');return d
 
+# Assumption: the previous scan is the latest complete scan with the same target and profile.
+# Engagement filtering is added with F8. Until then every authenticated role can read every scan.
+DIFF_MAX_HOSTS=1024
+DIFF_MAX_CHARS=2000000
+DIFF_BUDGET_SECONDS=5.0
+
+def encode_host_text(value)->str:
+ return html.escape('' if value is None else str(value), quote=True)
+
+def _load_scan_model(raw:str)->list[dict]:
+ if len(raw or '')>DIFF_MAX_CHARS:raise HTTPException(413,'DIFF_TOO_LARGE')
+ try:data=json.loads(raw or '{}')
+ except json.JSONDecodeError:raise HTTPException(422,'MALFORMED_RESULT')
+ if not isinstance(data,dict):raise HTTPException(422,'MALFORMED_RESULT')
+ hosts=data.get('hosts',[])
+ if not isinstance(hosts,list) or len(hosts)>DIFF_MAX_HOSTS:raise HTTPException(422,'MALFORMED_RESULT')
+ services=[]
+ for host in hosts:
+  if not isinstance(host,dict):raise HTTPException(422,'MALFORMED_RESULT')
+  name=str(host.get('host') or '')
+  ports=host.get('open_ports') or []
+  if not isinstance(ports,list):raise HTTPException(422,'MALFORMED_RESULT')
+  for port in ports:
+   if not isinstance(port,dict) or len(services)>=DIFF_MAX_HOSTS*8:raise HTTPException(422,'MALFORMED_RESULT')
+   try:number=int(port.get('port') or 0)
+   except (TypeError,ValueError):raise HTTPException(422,'MALFORMED_RESULT')
+   services.append({'host':name,'port':number,'service':str(port.get('service') or ''),'banner':str(port.get('banner') or '')})
+ return services
+
+def _diff_services(previous:list[dict],current:list[dict])->dict:
+ old={(item['host'],item['port']):item for item in previous}
+ new={(item['host'],item['port']):item for item in current}
+ def pack(item,state):
+  return {'state':state,'host':encode_host_text(item['host']),'port':item['port'],'service':encode_host_text(item['service']),'banner':encode_host_text(item['banner'])}
+ opened=[pack(new[key],'new') for key in new if key not in old]
+ closed=[pack(old[key],'closed') for key in old if key not in new]
+ changed=[]
+ for key in new.keys() & old.keys():
+  if new[key]['service']!=old[key]['service'] or new[key]['banner']!=old[key]['banner']:
+   row=pack(new[key],'changed')
+   row['previous_banner']=encode_host_text(old[key]['banner'])
+   changed.append(row)
+ return {'new':opened,'closed':closed,'changed':changed}
+
+def _scan_row_or_404(scan_id:str):
+ with conn() as c:row=c.execute('select * from pentest_scans where id=?',(scan_id,)).fetchone()
+ if not row:raise HTTPException(404,'Scan not found.')
+ return dict(row)
+
+@app.get('/api/pentest-scans/{scan_id}/changes')
+def pentest_scan_changes(scan_id:str,request:Request):
+ current=_scan_row_or_404(scan_id)
+ with conn() as c:
+  previous=c.execute("select * from pentest_scans where target=? and profile=? and status='complete' and id!=? and created_at<? order by created_at desc limit 1",(current['target'],current['profile'],current['id'],current['created_at'])).fetchone()
+ started=time.monotonic()
+ current_services=_load_scan_model(dec(current.get('result_enc') or ''))
+ previous_services=_load_scan_model(dec(previous['result_enc'] or '')) if previous else []
+ diff=_diff_services(previous_services,current_services)
+ if time.monotonic()-started>DIFF_BUDGET_SECONDS:raise HTTPException(503,'DIFF_BUDGET')
+ return {'scan_id':current['id'],'previous_scan_id':previous['id'] if previous else None,'target':encode_host_text(current['target']),'changes':diff}
+
 @app.get('/api/pentest-scans/{scan_id}/report')
 def pentest_scan_report(scan_id:str):
  with conn() as c:r=c.execute('select report_path,name from pentest_scans where id=?',(scan_id,)).fetchone()

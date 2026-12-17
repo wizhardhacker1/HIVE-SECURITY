@@ -69,6 +69,7 @@ class SingleSourceTests(unittest.TestCase):
         env.pop("HMS_OLLAMA_URL", None)
         env.pop("OLLAMA_HOST", None)
         env.pop("HMS_OLLAMA_MODEL", None)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["HMS_DATA_DIR"] = tempfile.mkdtemp(prefix="hive-i1-")
         self.addCleanup(shutil.rmtree, env["HMS_DATA_DIR"], True)
         script = r"""

@@ -542,7 +542,7 @@ PH=PasswordHasher(time_cost=3,memory_cost=65536,parallelism=2)
 SESSION_HOURS=12
 
 def conn():
- c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+ c=sqlite3.connect(DB, timeout=30); c.row_factory=sqlite3.Row; c.execute('PRAGMA busy_timeout=30000'); return c
 
 def _harden_private_file(path:Path):
  try:
@@ -597,7 +597,9 @@ def init_db():
  CREATE TABLE IF NOT EXISTS pentest_scans(id TEXT PRIMARY KEY,name TEXT NOT NULL,target TEXT NOT NULL,profile TEXT DEFAULT 'standard',credential_user TEXT DEFAULT '',status TEXT DEFAULT 'queued',summary_json TEXT DEFAULT '{}',result_enc TEXT DEFAULT '',finding_count INTEGER DEFAULT 0,report_path TEXT DEFAULT '',created_by TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP,finished_at TEXT DEFAULT '');
  CREATE TABLE IF NOT EXISTS scan_credentials(username TEXT PRIMARY KEY,cred_type TEXT DEFAULT '',target_username TEXT DEFAULT '',secret_enc TEXT DEFAULT '',domain TEXT DEFAULT '',key_enc TEXT DEFAULT '',updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE IF NOT EXISTS watchlists(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT DEFAULT 'ioc',value TEXT NOT NULL,label TEXT DEFAULT '',severity TEXT DEFAULT 'medium',status TEXT DEFAULT 'active',notes TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
- CREATE TABLE IF NOT EXISTS scheduled_scans(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,target TEXT NOT NULL,profile TEXT DEFAULT 'quick',credential_user TEXT DEFAULT '',interval_hours INTEGER DEFAULT 168,enabled INTEGER DEFAULT 1,last_run TEXT DEFAULT '',next_run TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE IF NOT EXISTS scheduled_scans(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,target TEXT NOT NULL,profile TEXT DEFAULT 'quick',credential_user TEXT DEFAULT '',interval_hours INTEGER DEFAULT 168,enabled INTEGER DEFAULT 1,last_run TEXT DEFAULT '',next_run TEXT DEFAULT '',created_by TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE IF NOT EXISTS scan_jobs(id TEXT PRIMARY KEY,scan_id TEXT NOT NULL,owner TEXT NOT NULL,role TEXT NOT NULL,target TEXT NOT NULL,profile TEXT NOT NULL,credential_user TEXT NOT NULL,import_findings INTEGER NOT NULL,hosts_json TEXT NOT NULL,status TEXT NOT NULL,error_code TEXT DEFAULT '',correlation_id TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP,started_at TEXT DEFAULT '',finished_at TEXT DEFAULT '');
+ CREATE INDEX IF NOT EXISTS idx_scan_jobs_claim ON scan_jobs(status, owner, created_at);
  CREATE TABLE IF NOT EXISTS evidence_items(id INTEGER PRIMARY KEY AUTOINCREMENT,investigation_id INTEGER DEFAULT 0,name TEXT NOT NULL,kind TEXT DEFAULT 'note',sha256 TEXT DEFAULT '',encrypted_path TEXT DEFAULT '',notes_enc TEXT DEFAULT '',created_by TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE IF NOT EXISTS detections(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,kind TEXT DEFAULT 'sigma',attack_id TEXT DEFAULT '',status TEXT DEFAULT 'draft',content TEXT DEFAULT '',notes TEXT DEFAULT '',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE IF NOT EXISTS notification_rules(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,event_type TEXT DEFAULT 'critical_finding',severity TEXT DEFAULT 'high',enabled INTEGER DEFAULT 1,channel TEXT DEFAULT 'in_app',created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -623,6 +625,8 @@ def init_db():
  if 'verify_host_key' not in sc_cols:c.execute('alter table scan_credentials add column verify_host_key INTEGER NOT NULL DEFAULT 1')
  if 'verify_winrm_tls' not in sc_cols:c.execute('alter table scan_credentials add column verify_winrm_tls INTEGER NOT NULL DEFAULT 1')
  if 'ssh_host_key_sha256' not in sc_cols:c.execute("alter table scan_credentials add column ssh_host_key_sha256 TEXT NOT NULL DEFAULT ''")
+ sched_cols={r[1] for r in c.execute('pragma table_info(scheduled_scans)').fetchall()}
+ if 'created_by' not in sched_cols:c.execute("alter table scheduled_scans add column created_by TEXT DEFAULT ''")
  c.commit()
  hms_security.ensure_ready()
 init_db()
@@ -896,7 +900,11 @@ def home():return (STATIC/'index.html').read_text(encoding='utf-8')
 @app.get('/api/health')
 def health():return {'status':'ok','product':'HIVE SECURITY'}
 @app.get('/api/system')
-def system():return {'version':VERSION,'data_dir':str(DATA),'database':str(DB),'backups':str(BACKUPS),'python':os.sys.version.split()[0]}
+def system():
+ with conn() as c:
+  failed=c.execute("select count(*) from scan_jobs where status='failed'").fetchone()[0]
+  alerts=c.execute("select count(*) from audit where action in ('pentest.scan.failed','scheduled_scan.failed','scheduled_scan.deferred')").fetchone()[0]
+ return {'version':VERSION,'data_dir':str(DATA),'database':str(DB),'backups':str(BACKUPS),'python':os.sys.version.split()[0],'failed_jobs':failed,'operator_alerts':alerts}
 
 @app.get('/api/dashboard')
 def dashboard():
@@ -2621,8 +2629,8 @@ def _scan_report_pdf(scan:dict,result:dict)->bytes:
   story += [Spacer(1,10)]
  doc.build(story);return buf.getvalue()
 
-def _run_builtin_scan(scan_id:str,x:PentestScanRequest,actor:str)->dict:
- profile=x.profile if x.profile in ('quick','standard') else 'standard';cred=_get_scan_credential(x.credential_user);targets=_scan_targets(x.target,profile,bool(cred));ports=QUICK_PORTS if profile=='quick' else STANDARD_PORTS;hosts=[];all_find=[];open_count=0
+def _run_builtin_scan(scan_id:str,x:PentestScanRequest,actor:str,hosts:list[str]|None=None)->dict:
+ profile=x.profile if x.profile in ('quick','standard') else 'standard';cred=_get_scan_credential(x.credential_user);targets=list(hosts) if hosts is not None else _scan_targets(x.target,profile,bool(cred));ports=QUICK_PORTS if profile=='quick' else STANDARD_PORTS;hosts=[];all_find=[];open_count=0
  for host in targets:
   opens=[]
   # bounded concurrency for local workstation safety
@@ -2668,23 +2676,122 @@ def pentest_scan_credential_profiles(request:Request):
 def pentest_scans():
  with conn() as c:return [dict(r) for r in c.execute("select id,name,target,profile,credential_user,status,summary_json,finding_count,created_by,created_at,finished_at from pentest_scans order by created_at desc limit 50").fetchall()]
 
+# One in-process worker claims scan_jobs. Limits are per user.
+# Assumption: 3 queued jobs and 1 running job. Host caps stay in _scan_targets.
+MAX_QUEUED_PER_USER=3
+MAX_RUNNING_PER_USER=1
+SCAN_WORKER_ENABLED=True
+
+def _credential_allowed(owner:str,role:str,credential_user:str)->None:
+ if not credential_user:return
+ if role!='admin' and credential_user!=owner:raise HTTPException(403,'Analysts may use only their own configured scan credential profile.')
+ with conn() as c:
+  owner_row=c.execute('select username,role,enabled from users where username=?',(owner,)).fetchone()
+  cred_row=c.execute('select username from users where username=?',(credential_user,)).fetchone()
+ if not owner_row or not owner_row['enabled'] or owner_row['role'] not in ('admin','analyst'):raise HTTPException(403,'Scan owner is not allowed to queue work.')
+ if not cred_row:raise HTTPException(400,'Selected credential user does not exist.')
+ if not _get_scan_credential(credential_user):raise HTTPException(400,'Selected user does not have scan credentials configured.')
+
+def _queue_scan(x:PentestScanRequest,owner:str,role:str)->dict:
+ if not x.authorized:raise HTTPException(400,'You must confirm that you are authorized to assess the target.')
+ if role not in ('admin','analyst'):raise HTTPException(403,'This role cannot queue scans.')
+ _credential_allowed(owner,role,x.credential_user)
+ profile=x.profile if x.profile in ('quick','standard') else 'standard'
+ hosts=_scan_targets(x.target,profile,bool(x.credential_user))
+ sid=uuid.uuid4().hex[:24];jid=uuid.uuid4().hex[:24];name=(x.name.strip() or f'Assessment {x.target}')[:240]
+ con=conn()
+ try:
+  con.execute('BEGIN IMMEDIATE')
+  queued=con.execute("select count(*) from scan_jobs where owner=? and status='queued'",(owner,)).fetchone()[0]
+  if queued>=MAX_QUEUED_PER_USER:
+   con.rollback();raise HTTPException(429,'Queued scan limit reached for this user.')
+  con.execute('insert into pentest_scans(id,name,target,profile,credential_user,status,created_by) values(?,?,?,?,?,?,?)',(sid,name,x.target.strip(),profile,x.credential_user or '','queued',owner))
+  con.execute('insert into scan_jobs(id,scan_id,owner,role,target,profile,credential_user,import_findings,hosts_json,status) values(?,?,?,?,?,?,?,?,?,?)',(jid,sid,owner,role,x.target.strip(),profile,x.credential_user or '',1 if x.import_findings else 0,json.dumps(hosts),'queued'))
+  con.commit()
+ except HTTPException:
+  raise
+ except Exception:
+  con.rollback();raise
+ finally:
+  con.close()
+ audit('pentest.scan.queue',f'{sid}:{jid}:{x.target}:{profile}:credential={x.credential_user or "none"}:hosts={len(hosts)}')
+ return {'ok':True,'scan_id':sid,'job_id':jid,'status':'queued'}
+
 @app.post('/api/pentest-scans')
 def pentest_scan_start(x:PentestScanRequest,request:Request):
- if not x.authorized:raise HTTPException(400,'You must confirm that you are authorized to assess the target.')
- if x.credential_user:
-  if getattr(request.state,'role','')!='admin' and x.credential_user!=request.state.user:raise HTTPException(403,'Analysts may use only their own configured scan credential profile.')
-  with conn() as c:u=c.execute('select username from users where username=?',(x.credential_user,)).fetchone()
-  if not u:raise HTTPException(400,'Selected credential user does not exist.')
-  if not _get_scan_credential(x.credential_user):raise HTTPException(400,'Selected user does not have scan credentials configured.')
- # validate and bound scope before writing
- profile=x.profile if x.profile in ('quick','standard') else 'standard';_scan_targets(x.target,profile,bool(x.credential_user));sid=uuid.uuid4().hex[:24];name=(x.name.strip() or f'Assessment {x.target}')[:240]
- with conn() as c:c.execute('insert into pentest_scans(id,name,target,profile,credential_user,status,created_by) values(?,?,?,?,?,?,?)',(sid,name,x.target.strip(),profile,x.credential_user,'running',request.state.user))
- audit('pentest.scan.start',f'{sid}:{x.target}:{profile}:credential={x.credential_user or "none"}')
- try:r=_run_builtin_scan(sid,x,request.state.user)
- except Exception as e:
-  with conn() as c:c.execute("update pentest_scans set status='failed',summary_json=?,finished_at=CURRENT_TIMESTAMP where id=?",(json.dumps({'error':str(e)[:1000]}),sid))
-  audit('pentest.scan.failed',f'{sid}:{str(e)[:300]}');raise HTTPException(500,'Scan failed: '+str(e)[:500])
- return {'ok':True,'scan_id':sid,'summary':r['summary']}
+ return _queue_scan(x,request.state.user,getattr(request.state,'role',''))
+
+def _fail_scan_job(job_id:str,scan_id:str,code:str)->str:
+ correlation=uuid.uuid4().hex
+ summary=json.dumps({'error_code':code,'correlation_id':correlation})
+ with conn() as c:
+  c.execute("update scan_jobs set status='failed',error_code=?,correlation_id=?,finished_at=CURRENT_TIMESTAMP where id=?",(code,correlation,job_id))
+  c.execute("update pentest_scans set status='failed',summary_json=?,finished_at=CURRENT_TIMESTAMP where id=?",(summary,scan_id))
+ audit('pentest.scan.failed',f'{scan_id}:{code}:{correlation}')
+ return correlation
+
+def _job_auth_code(job)->str:
+ with conn() as c:
+  user=c.execute('select role,enabled from users where username=?',(job['owner'],)).fetchone()
+ if not user or not user['enabled']:return 'AUTH_REVOKED'
+ if user['role'] not in ('admin','analyst'):return 'AUTH_FORBIDDEN'
+ if job['credential_user']:
+  if user['role']!='admin' and job['credential_user']!=job['owner']:return 'CREDENTIAL_DENIED'
+  if not _get_scan_credential(job['credential_user']):return 'CREDENTIAL_DENIED'
+ return ''
+
+def claim_next_job()->str:
+ con=conn()
+ try:
+  con.execute('BEGIN IMMEDIATE')
+  rows=con.execute("select id,owner from scan_jobs where status='queued' order by created_at limit 50").fetchall()
+  chosen=''
+  for row in rows:
+   running=con.execute("select count(*) from scan_jobs where owner=? and status='running'",(row['owner'],)).fetchone()[0]
+   if running<MAX_RUNNING_PER_USER:
+    chosen=row['id'];break
+  if not chosen:
+   con.rollback();return ''
+  cur=con.execute("update scan_jobs set status='running',started_at=CURRENT_TIMESTAMP where id=? and status='queued'",(chosen,))
+  if cur.rowcount!=1:
+   con.rollback();return ''
+  con.commit();return chosen
+ except Exception:
+  con.rollback();raise
+ finally:
+  con.close()
+
+def run_due_jobs(limit:int=1)->int:
+ ran=0
+ while ran<limit:
+  job_id=claim_next_job()
+  if not job_id:break
+  ran+=1
+  with conn() as c:
+   job=c.execute('select * from scan_jobs where id=?',(job_id,)).fetchone()
+  if not job:continue
+  job=dict(job)
+  with conn() as c:
+   scan=c.execute('select id,status from pentest_scans where id=?',(job['scan_id'],)).fetchone()
+  if not scan:
+   with conn() as c:c.execute("update scan_jobs set status='cancelled',error_code='CANCELLED',finished_at=CURRENT_TIMESTAMP where id=?",(job_id,))
+   audit('pentest.scan.failed',f"{job['scan_id']}:CANCELLED")
+   continue
+  code=_job_auth_code(job)
+  if code:
+   _fail_scan_job(job_id,job['scan_id'],code);continue
+  req=PentestScanRequest(name='',target=job['target'],profile=job['profile'],credential_user=job['credential_user'],authorized=True,import_findings=bool(job['import_findings']))
+  tok=CURRENT_USER.set(job['owner'])
+  try:
+   hosts=json.loads(job['hosts_json'])
+   if not isinstance(hosts,list) or not hosts:raise ValueError('empty')
+   _run_builtin_scan(job['scan_id'],req,job['owner'],hosts=[str(item) for item in hosts])
+   with conn() as c:c.execute("update scan_jobs set status='complete',finished_at=CURRENT_TIMESTAMP where id=?",(job_id,))
+  except Exception:
+   _fail_scan_job(job_id,job['scan_id'],'SCAN_FAILED')
+  finally:
+   CURRENT_USER.reset(tok)
+ return ran
 
 @app.get('/api/pentest-scans/{scan_id}')
 def pentest_scan_detail(scan_id:str):
@@ -2797,10 +2904,12 @@ async def watch_matches():
 @app.get('/api/scheduled-scans')
 def scheduled_scans():return _rows('select * from scheduled_scans order by id desc')
 @app.post('/api/scheduled-scans')
-def scheduled_add(x:ScheduledScan):
- profile=x.profile if x.profile in ('quick','standard') else 'quick';_scan_targets(x.target,profile,bool(x.credential_user)); nxt=datetime.now(timezone.utc).isoformat()
- with conn() as c:c.execute('insert into scheduled_scans(name,target,profile,credential_user,interval_hours,enabled,next_run) values(?,?,?,?,?,?,?)',(x.name,x.target,profile,x.credential_user,x.interval_hours,1 if x.enabled else 0,nxt))
- audit('scheduled_scan.create',f'{x.name}:{x.target}');return {'ok':True}
+def scheduled_add(x:ScheduledScan,request:Request):
+ profile=x.profile if x.profile in ('quick','standard') else 'quick'
+ _credential_allowed(request.state.user,getattr(request.state,'role',''),x.credential_user)
+ _scan_targets(x.target,profile,bool(x.credential_user)); nxt=datetime.now(timezone.utc).isoformat()
+ with conn() as c:c.execute('insert into scheduled_scans(name,target,profile,credential_user,interval_hours,enabled,next_run,created_by) values(?,?,?,?,?,?,?,?)',(x.name,x.target,profile,x.credential_user,x.interval_hours,1 if x.enabled else 0,nxt,request.state.user))
+ audit('scheduled_scan.create',f'{x.name}:{x.target}:owner={request.state.user}');return {'ok':True}
 @app.put('/api/scheduled-scans/{rid}')
 def scheduled_edit(rid:int,x:ScheduledScan):
  profile=x.profile if x.profile in ('quick','standard') else 'quick';_scan_targets(x.target,profile,bool(x.credential_user))
@@ -3343,33 +3452,52 @@ def remediation_queue():
  rank={'critical':4,'high':3,'medium':2,'low':1};out.sort(key=lambda x:(str(x.get('status','')).lower() in ('closed','remediated','fixed'),-rank.get(str(x.get('severity','')).lower(),0),str(x.get('due_date',''))))
  return out[:500]
 
-def _run_schedule_row(row:dict,actor='scheduler'):
- req=PentestScanRequest(name=row['name'],target=row['target'],profile=row['profile'],credential_user=row['credential_user'],authorized=True,import_findings=True)
- profile=req.profile if req.profile in ('quick','standard') else 'quick';_scan_targets(req.target,profile,bool(req.credential_user));sid=uuid.uuid4().hex[:24]
- with conn() as c:c.execute('insert into pentest_scans(id,name,target,profile,credential_user,status,created_by) values(?,?,?,?,?,?,?)',(sid,row['name'],row['target'],profile,row['credential_user'],'running',actor))
- tok=CURRENT_USER.set(actor)
+def _enqueue_scheduled(row:dict)->None:
+ owner=(row.get('created_by') or '').strip()
+ if not owner:
+  audit('scheduled_scan.failed',f"{row['id']}:NO_OWNER");return
+ with conn() as c:
+  user=c.execute('select role,enabled from users where username=?',(owner,)).fetchone()
+ if not user or not user['enabled'] or user['role'] not in ('admin','analyst'):
+  audit('scheduled_scan.failed',f"{row['id']}:AUTH_REVOKED");return
+ req=PentestScanRequest(name=row['name'],target=row['target'],profile=row['profile'] or 'quick',credential_user=row.get('credential_user') or '',authorized=True,import_findings=True)
+ tok=CURRENT_USER.set(owner)
  try:
-  _run_builtin_scan(sid,req,actor);now=datetime.now(timezone.utc);nxt=datetime.fromtimestamp(now.timestamp()+int(row['interval_hours'])*3600,timezone.utc).isoformat()
+  _queue_scan(req,owner,user['role'])
+  now=datetime.now(timezone.utc);nxt=datetime.fromtimestamp(now.timestamp()+int(row['interval_hours'])*3600,timezone.utc).isoformat()
   with conn() as c:c.execute('update scheduled_scans set last_run=?,next_run=? where id=?',(now.isoformat(),nxt,row['id']))
- except Exception as e:
-  with conn() as c:c.execute("update pentest_scans set status='failed',summary_json=?,finished_at=CURRENT_TIMESTAMP where id=?",(json.dumps({'error':str(e)[:1000]}),sid))
-  audit('scheduled_scan.failed',f"{row['id']}:{str(e)[:300]}")
- finally:CURRENT_USER.reset(tok)
+ except HTTPException as exc:
+  action='scheduled_scan.deferred' if exc.status_code==429 else 'scheduled_scan.failed'
+  audit(action,f"{row['id']}:{exc.status_code}")
+ except Exception:
+  audit('scheduled_scan.failed',f"{row['id']}:SCAN_FAILED")
+ finally:
+  CURRENT_USER.reset(tok)
+
+def _schedule_tick()->None:
+ now=datetime.now(timezone.utc)
+ for row in _rows('select * from scheduled_scans where enabled=1'):
+  try:due=not row.get('next_run') or datetime.fromisoformat(str(row['next_run']).replace('Z','+00:00'))<=now
+  except Exception:due=True
+  if due:_enqueue_scheduled(row)
 
 async def _scheduled_scan_loop():
  while True:
-  try:
-   now=datetime.now(timezone.utc)
-   for row in _rows('select * from scheduled_scans where enabled=1'):
-    try:due=not row.get('next_run') or datetime.fromisoformat(row['next_run'].replace('Z','+00:00'))<=now
-    except Exception:due=True
-    if due:await asyncio.to_thread(_run_schedule_row,row,'scheduler')
-  except Exception:pass
+  try:await asyncio.to_thread(_schedule_tick)
+  except Exception:audit('scheduled_scan.failed','SCHEDULER_FAILED')
   await asyncio.sleep(60)
+
+async def _job_worker_loop():
+ while True:
+  try:
+   if SCAN_WORKER_ENABLED:await asyncio.to_thread(run_due_jobs,1)
+  except Exception:audit('pentest.scan.failed','WORKER_FAILED')
+  await asyncio.sleep(1)
 
 @app.on_event('startup')
 async def _start_schedule_worker():
  asyncio.create_task(_scheduled_scan_loop())
+ asyncio.create_task(_job_worker_loop())
 
 # Functional toolbox
 PRIVATE_NETS=[ipaddress.ip_network('10.0.0.0/8'),ipaddress.ip_network('172.16.0.0/12'),ipaddress.ip_network('192.168.0.0/16'),ipaddress.ip_network('127.0.0.0/8'),ipaddress.ip_network('169.254.0.0/16')]

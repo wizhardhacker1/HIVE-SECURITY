@@ -1,15 +1,27 @@
 #!/usr/bin/env python3
-"""Fail Trivy JSON on every CRITICAL finding and on HIGH findings that have a fix.
+"""Hard gate for Trivy JSON.
 
-Also checks security/trivyignore: every entry needs an unexpired exp: date.
-An empty ignore file is valid.
+Two callers share this file:
+
+- `.github/workflows/security.yml` passes an ignore file and one or more
+  reports. Every CRITICAL finding blocks, and a HIGH finding blocks when a
+  fix exists. Unfixed HIGH findings are printed and do not fail that caller.
+  The ignore file must be present, and every entry needs an unexpired exp: date.
+- `security-gates` passes `--exceptions-summary`. Every CRITICAL or HIGH
+  result blocks, including unfixed findings and misconfigurations, unless an
+  active exception covers its id.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from datetime import date, datetime
 from pathlib import Path
+
+from gate_exceptions import load_exceptions, matches
+
+BLOCK = {"CRITICAL", "HIGH"}
 
 
 def check_ignore(path: Path, today: date) -> list[str]:
@@ -68,7 +80,46 @@ def walk(path: Path) -> tuple[list[str], list[str]]:
     return blocked, unfixed_high
 
 
-def main(argv: list[str]) -> int:
+def collect(report):
+    findings = []
+    for res in report.get("Results") or []:
+        target = res.get("Target", "")
+        for vuln in res.get("Vulnerabilities") or []:
+            aliases = [str(a) for a in (vuln.get("VendorIDs") or [])]
+            findings.append({
+                "id": vuln.get("VulnerabilityID", ""),
+                "aliases": aliases,
+                "pkg": vuln.get("PkgName", ""),
+                "installed": vuln.get("InstalledVersion", ""),
+                "severity": str(vuln.get("Severity") or "UNKNOWN").upper(),
+                "target": target,
+                "title": vuln.get("Title") or vuln.get("VulnerabilityID") or "",
+            })
+        for misc in res.get("Misconfigurations") or []:
+            ident = misc.get("ID") or misc.get("AVDID") or ""
+            aliases = [misc.get("AVDID")] if misc.get("AVDID") and misc.get("AVDID") != ident else []
+            findings.append({
+                "id": ident,
+                "aliases": [a for a in aliases if a],
+                "pkg": "",
+                "installed": "",
+                "severity": str(misc.get("Severity") or "UNKNOWN").upper(),
+                "target": target,
+                "title": misc.get("Title") or misc.get("Message") or ident,
+            })
+    return findings
+
+
+def covered(finding, exceptions):
+    ids = [finding["id"], *finding["aliases"]]
+    for ident in ids:
+        exc = matches(ident, exceptions, package=finding["pkg"] or None)
+        if exc:
+            return exc
+    return None
+
+
+def security_main(argv: list[str]) -> int:
     if len(argv) < 3:
         print("usage: trivy_gate.py IGNORE_FILE REPORT.json ...", file=sys.stderr)
         return 2
@@ -90,5 +141,41 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def deploy_main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("report")
+    ap.add_argument("--exceptions-summary", required=True)
+    args = ap.parse_args(argv[1:])
+    exceptions = load_exceptions(args.exceptions_summary)
+    with open(args.report, encoding="utf-8") as fh:
+        findings = collect(json.load(fh))
+
+    blocked = excepted = 0
+    for finding in findings:
+        if finding["severity"] not in BLOCK:
+            continue
+        where = finding["pkg"] or finding["target"]
+        label = f"{finding['id']} {where} [{finding['severity']}] ({finding['target']}) {finding['title']}"
+        exc = covered(finding, exceptions)
+        if exc:
+            excepted += 1
+            print(f"::notice::{label}: covered by approved exception expiring {exc['expires']}")
+            continue
+        blocked += 1
+        print(f"::error::{label}")
+    print(
+        f"Trivy gate: {len(findings)} result(s), {blocked} blocking CRITICAL/HIGH, "
+        f"{excepted} covered by an active exception."
+    )
+    return 1 if blocked else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv if argv is None else argv)
+    if "--exceptions-summary" in argv:
+        return deploy_main(argv)
+    return security_main(argv)
+
+
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    sys.exit(main())

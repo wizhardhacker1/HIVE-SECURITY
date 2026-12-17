@@ -1,0 +1,615 @@
+name: security-gates
+
+# Pull requests are scanned and not deployed. A push to main scans, signs the
+# image digests, deploys that signature to staging, then deploys it to
+# production. Nothing in this file waits for a person.
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-gates-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  policy-tests:
+    name: policy-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Test gate policy
+        run: |
+          python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+          python3 scripts/test_policy.py
+
+  exception-policy:
+    name: exception-policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Validate exceptions
+        run: |
+          python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+          python3 scripts/validate_exceptions.py --out reports/exceptions.json
+
+  secrets-scan:
+    name: secrets-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: bash scripts/install-tools.sh gitleaks
+      - name: Extract release archives
+        id: extract
+        run: python3 scripts/extract_archives.py --out "${RUNNER_TEMP}/extracted"
+      - name: Scan git history, extracted files, and archive members
+        run: bash scripts/run_secrets.sh "${RUNNER_TEMP}/extracted"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: secrets-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sast:
+    name: sast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Semgrep
+        run: python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2' 'semgrep==1.189.0'
+      - name: Extract release archives
+        run: python3 scripts/extract_archives.py --out "${RUNNER_TEMP}/extracted"
+      - name: SAST gate
+        run: bash scripts/run_semgrep.sh "${RUNNER_TEMP}/extracted"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sast-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  dependency-scan:
+    name: dependency-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Trivy
+        run: bash scripts/install-tools.sh trivy
+      - name: Extract release archives
+        run: python3 scripts/extract_archives.py --out "${RUNNER_TEMP}/extracted"
+      - name: Dependency gate
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+          mkdir -p reports
+          mapfile -t reqs < <(find "${RUNNER_TEMP}/extracted" -type f -name 'requirements*.txt')
+          if [[ "${#reqs[@]}" -eq 0 ]]; then
+            echo "::error::no requirements files extracted"
+            exit 1
+          fi
+          python3 scripts/validate_exceptions.py --out reports/exceptions.json
+          python3 scripts/pin_requirements.py --root "${RUNNER_TEMP}/extracted" --out "${RUNNER_TEMP}/pinned-reqs"
+          trivy fs --scanners vuln --format json --output reports/trivy-fs.json "${RUNNER_TEMP}/pinned-reqs"
+          python3 scripts/trivy_gate.py reports/trivy-fs.json --exceptions-summary reports/exceptions.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dependency-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  iac-scan:
+    name: iac-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Trivy
+        run: bash scripts/install-tools.sh trivy
+      - name: Extract release archives
+        id: extract
+        run: python3 scripts/extract_archives.py --out "${RUNNER_TEMP}/extracted"
+      - name: IaC gate
+        env:
+          BUNDLE_DIR: ${{ steps.extract.outputs.bundle_dir }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+          mkdir -p reports
+          python3 scripts/validate_exceptions.py --out reports/exceptions.json
+          trivy config --format json --output reports/trivy-config.json "${BUNDLE_DIR}"
+          python3 scripts/trivy_gate.py reports/trivy-config.json --exceptions-summary reports/exceptions.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iac-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  dockerfile-policy:
+    name: dockerfile-policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install hadolint
+        run: bash scripts/install-tools.sh hadolint
+      - name: Extract release archives
+        run: python3 scripts/extract_archives.py --out "${RUNNER_TEMP}/extracted"
+      - name: Dockerfile policy
+        run: |
+          python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+          bash scripts/run_dockerfile_policy.sh "${RUNNER_TEMP}/extracted"
+
+  container-scan:
+    name: container-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Trivy
+        run: bash scripts/install-tools.sh trivy
+      - name: Extract release archives
+        id: extract
+        run: python3 scripts/extract_archives.py --out "${RUNNER_TEMP}/extracted"
+      # The docker driver shares storage with the loaded image. The default
+      # container driver keeps a second copy and the ollama image does not fit.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+      - name: Build hive image
+        id: hive
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.extract.outputs.hive_context }}
+          file: ${{ steps.extract.outputs.hive_dockerfile }}
+          tags: hive-security:ci
+          load: true
+          push: false
+          provenance: false
+          sbom: false
+        env:
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+      - name: Hive manifest digest
+        id: hive-digest
+        env:
+          DIGEST: ${{ steps.hive.outputs.digest }}
+          METADATA: ${{ steps.hive.outputs.metadata }}
+        run: python3 scripts/read_build_digest.py
+      - name: Scan hive image
+        env:
+          IMAGE: hive-security:ci
+          NAME: hive
+          MANIFEST_DIGEST: ${{ steps.hive-digest.outputs.digest }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: bash scripts/scan_built_image.sh
+      - name: Free disk before the ollama image
+        if: always()
+        run: bash scripts/free_docker_disk.sh
+      - name: Build ollama image
+        id: ollama
+        if: always() && (steps.hive.outcome == 'success')
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.extract.outputs.ollama_context }}
+          file: ${{ steps.extract.outputs.ollama_dockerfile }}
+          tags: hive-ollama:ci
+          load: true
+          push: false
+          provenance: false
+          sbom: false
+        env:
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+      - name: Ollama manifest digest
+        id: ollama-digest
+        if: always() && steps.ollama.outcome == 'success'
+        env:
+          DIGEST: ${{ steps.ollama.outputs.digest }}
+          METADATA: ${{ steps.ollama.outputs.metadata }}
+        run: python3 scripts/read_build_digest.py
+      - name: Scan ollama image
+        if: always() && steps.ollama-digest.outcome == 'success'
+        env:
+          IMAGE: hive-ollama:ci
+          NAME: ollama
+          MANIFEST_DIGEST: ${{ steps.ollama-digest.outputs.digest }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: bash scripts/scan_built_image.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-scan-binding
+          path: reports/image-binding.json
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: container-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  dast-baseline:
+    name: dast-baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Extract release archives
+        id: extract
+        run: python3 scripts/extract_archives.py --out "${RUNNER_TEMP}/extracted"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker
+      - name: Build hive image for DAST
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.extract.outputs.hive_context }}
+          file: ${{ steps.extract.outputs.hive_dockerfile }}
+          tags: hive-security:dast
+          load: true
+          push: false
+          provenance: false
+          sbom: false
+        env:
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+      - name: Start hive and wait for health
+        run: |
+          python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+          bash scripts/start_dast_target.sh hive-security:dast 8765
+      - name: ZAP baseline against the UI
+        run: bash scripts/run_zap_baseline.sh "http://127.0.0.1:8765/" zap-ui.json
+      - name: ZAP baseline against health
+        run: bash scripts/run_zap_baseline.sh "http://127.0.0.1:8765/api/health" zap-health.json
+      - name: Stop ephemeral instance
+        if: always()
+        run: docker rm -f dast-target || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dast-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  approval-gate:
+    name: approval-gate
+    needs:
+      - policy-tests
+      - exception-policy
+      - secrets-scan
+      - sast
+      - dependency-scan
+      - iac-scan
+      - dockerfile-policy
+      - container-scan
+      - dast-baseline
+    if: >-
+      needs.policy-tests.result == 'success' &&
+      needs.exception-policy.result == 'success' &&
+      needs.secrets-scan.result == 'success' &&
+      needs.sast.result == 'success' &&
+      needs.dependency-scan.result == 'success' &&
+      needs.iac-scan.result == 'success' &&
+      needs.dockerfile-policy.result == 'success' &&
+      needs.container-scan.result == 'success' &&
+      needs.dast-baseline.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      hive_digest: ${{ steps.write.outputs.hive_digest }}
+      hive_image_id: ${{ steps.write.outputs.hive_image_id }}
+      ollama_digest: ${{ steps.write.outputs.ollama_digest }}
+      ollama_image_id: ${{ steps.write.outputs.ollama_image_id }}
+      approval_artifact: ${{ steps.publish.outputs.artifact_name }}
+    steps:
+      - name: Refuse a fork pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::Refusing to mint a deploy approval from a fork pull request."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: container-scan-binding
+          path: binding
+      - name: Re-validate exceptions
+        run: python3 scripts/validate_exceptions.py --out reports/exceptions.json
+      - name: Write approval document
+        id: write
+        run: |
+          python3 scripts/write_approval.py \
+            --binding binding/image-binding.json \
+            --out approval.json \
+            --sha "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT}"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - name: Sign approval with cosign
+        run: cosign sign-blob --yes --bundle approval.cosign.bundle approval.json
+      - name: Attest approval file
+        id: attest-file
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: approval.json
+      - name: Attest hive image digest
+        id: attest-hive
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: hive-security
+          subject-digest: ${{ steps.write.outputs.hive_digest }}
+          push-to-registry: false
+      - name: Attest ollama image digest
+        id: attest-ollama
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: hive-ollama
+          subject-digest: ${{ steps.write.outputs.ollama_digest }}
+          push-to-registry: false
+      - name: Save attestation bundles
+        env:
+          FILE_BUNDLE: ${{ steps.attest-file.outputs.bundle-path }}
+          HIVE_BUNDLE: ${{ steps.attest-hive.outputs.bundle-path }}
+          OLLAMA_BUNDLE: ${{ steps.attest-ollama.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          cp "${FILE_BUNDLE}" approval.attestation.jsonl
+          cp "${HIVE_BUNDLE}" hive.attestation.jsonl
+          cp "${OLLAMA_BUNDLE}" ollama.attestation.jsonl
+      - name: Verify the approval signal
+        env:
+          ALLOW_CURRENT_REF: "1"
+          APPROVAL_FILE: approval.json
+          COSIGN_BUNDLE: approval.cosign.bundle
+          HIVE_ATTESTATION: hive.attestation.jsonl
+          OLLAMA_ATTESTATION: ollama.attestation.jsonl
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_RUN_ID: ${{ github.run_id }}
+          EXPECT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          EXPECT_HIVE: ${{ steps.write.outputs.hive_digest }}
+          EXPECT_OLLAMA: ${{ steps.write.outputs.ollama_digest }}
+          EXPECT_HIVE_IMAGE_ID: ${{ steps.write.outputs.hive_image_id }}
+          EXPECT_OLLAMA_IMAGE_ID: ${{ steps.write.outputs.ollama_image_id }}
+          OIDC_TRIGGER: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/verify_signal.sh
+      - name: Publish signed approval
+        id: publish
+        env:
+          ARTIFACT_NAME: deploy-approval-${{ github.run_id }}-${{ github.run_attempt }}
+        run: echo "artifact_name=${ARTIFACT_NAME}" >> "${GITHUB_OUTPUT}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-approval-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 30
+          path: |
+            approval.json
+            approval.cosign.bundle
+            approval.attestation.jsonl
+            hive.attestation.jsonl
+            ollama.attestation.jsonl
+
+  deploy-staging:
+    name: deploy-staging
+    needs: approval-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: deploy-approval-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify approval signal
+        env:
+          APPROVAL_FILE: approval.json
+          COSIGN_BUNDLE: approval.cosign.bundle
+          HIVE_ATTESTATION: hive.attestation.jsonl
+          OLLAMA_ATTESTATION: ollama.attestation.jsonl
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_RUN_ID: ${{ github.run_id }}
+          EXPECT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          EXPECT_HIVE: ${{ needs.approval-gate.outputs.hive_digest }}
+          EXPECT_OLLAMA: ${{ needs.approval-gate.outputs.ollama_digest }}
+          EXPECT_HIVE_IMAGE_ID: ${{ needs.approval-gate.outputs.hive_image_id }}
+          EXPECT_OLLAMA_IMAGE_ID: ${{ needs.approval-gate.outputs.ollama_image_id }}
+          OIDC_TRIGGER: push
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/verify_signal.sh
+      - name: PLACEHOLDER deploy to staging
+        env:
+          APPROVAL_FILE: approval.json
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_RUN_ID: ${{ github.run_id }}
+          EXPECT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          EXPECT_HIVE: ${{ needs.approval-gate.outputs.hive_digest }}
+          EXPECT_OLLAMA: ${{ needs.approval-gate.outputs.ollama_digest }}
+          EXPECT_HIVE_IMAGE_ID: ${{ needs.approval-gate.outputs.hive_image_id }}
+          EXPECT_OLLAMA_IMAGE_ID: ${{ needs.approval-gate.outputs.ollama_image_id }}
+        run: bash scripts/placeholder_deploy.sh staging
+      - name: Sign staging receipt
+        env:
+          APPROVAL_FILE: approval.json
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_RUN_ID: ${{ github.run_id }}
+          EXPECT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          OIDC_TRIGGER: push
+        run: bash scripts/sign_receipt.sh staging
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-receipt-${{ github.sha }}
+          retention-days: 90
+          path: |
+            staging-receipt.json
+            staging-receipt.cosign.bundle
+
+  deploy-production:
+    name: deploy-production
+    needs: [approval-gate, deploy-staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check 'pyyaml==6.0.2'
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: deploy-approval-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: staging-receipt-${{ github.sha }}
+      - name: Verify approval signal
+        env:
+          APPROVAL_FILE: approval.json
+          COSIGN_BUNDLE: approval.cosign.bundle
+          HIVE_ATTESTATION: hive.attestation.jsonl
+          OLLAMA_ATTESTATION: ollama.attestation.jsonl
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_RUN_ID: ${{ github.run_id }}
+          EXPECT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          EXPECT_HIVE: ${{ needs.approval-gate.outputs.hive_digest }}
+          EXPECT_OLLAMA: ${{ needs.approval-gate.outputs.ollama_digest }}
+          EXPECT_HIVE_IMAGE_ID: ${{ needs.approval-gate.outputs.hive_image_id }}
+          EXPECT_OLLAMA_IMAGE_ID: ${{ needs.approval-gate.outputs.ollama_image_id }}
+          OIDC_TRIGGER: push
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/verify_signal.sh
+      - name: Verify the staging receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/verify_staging_promotion.py \
+            --approval approval.json \
+            --receipt staging-receipt.json \
+            --bundle staging-receipt.cosign.bundle
+      - name: PLACEHOLDER deploy to production
+        env:
+          APPROVAL_FILE: approval.json
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_RUN_ID: ${{ github.run_id }}
+          EXPECT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          EXPECT_HIVE: ${{ needs.approval-gate.outputs.hive_digest }}
+          EXPECT_OLLAMA: ${{ needs.approval-gate.outputs.ollama_digest }}
+          EXPECT_HIVE_IMAGE_ID: ${{ needs.approval-gate.outputs.hive_image_id }}
+          EXPECT_OLLAMA_IMAGE_ID: ${{ needs.approval-gate.outputs.ollama_image_id }}
+        run: bash scripts/placeholder_deploy.sh production
+      - name: Sign production receipt
+        env:
+          APPROVAL_FILE: approval.json
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_RUN_ID: ${{ github.run_id }}
+          EXPECT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          OIDC_TRIGGER: push
+        run: bash scripts/sign_receipt.sh production
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-receipt-${{ github.sha }}
+          retention-days: 90
+          path: |
+            production-receipt.json
+            production-receipt.cosign.bundle

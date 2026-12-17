@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # Python locks are produced by `uv pip compile` from requirements/*.in.
+  # Regenerate requirements/runtime.lock and requirements/windows.lock in a
+  # reviewed change; Dependabot does not compile those uv lockfiles.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

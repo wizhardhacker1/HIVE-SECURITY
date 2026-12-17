@@ -32,7 +32,7 @@ For a LAN or macvlan deployment, set `HMS_ALLOWED_HOSTS` to the exact names and 
 
 To install without the remote script, install Ollama from a package you have verified yourself, then re-run the HIVE local-AI script. It reuses an Ollama that is already on `127.0.0.1:11434`.
 
-The container image is `ollama/ollama:0.40.23` pinned by digest. It runs as uid 10002 and stores models in `/var/lib/ollama`, not `/root/.ollama`. Capability drops in `compose.yaml` do not grant GPUs. Add a device only if you have decided to use one.
+The container starts from `ollama/ollama:0.40.23` pinned by digest. The image build replaces `/usr/bin/ollama` with a binary compiled from that tag using Go 1.26.12 and `golang.org/x/net` v0.64.0, because the upstream binary is still linked against the vulnerable standard library and `x/net`. It runs as uid 10002 and stores models in `/var/lib/ollama`, not `/root/.ollama`. Capability drops in `compose.yaml` do not grant GPUs. Add a device only if you have decided to use one.
 
 ### Upgrading an ollama-data volume created by the root image
 

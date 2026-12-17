@@ -14,6 +14,7 @@ In **Settings → Rules → Rulesets** (or **Branches → Branch protection rule
 - Dismiss stale pull request approvals when new commits are pushed.
 - Require status checks to pass before merging. Required checks, using the names GitHub shows after `.github/workflows/security.yml` has run:
 
+  - `security / build-installers`
   - `security / archive-hygiene`
   - `security / gitleaks`
   - `security / semgrep`

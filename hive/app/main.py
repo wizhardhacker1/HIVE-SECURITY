@@ -1277,17 +1277,30 @@ def _extract_report_text(name:str,data:bytes)->tuple[str,str]:
   if ext in ('.html','.htm'):txt=re.sub(r'<[^>]+>',' ',txt)
   return _cleanup_report_text(txt),'Text extraction'
  raise ValueError('Supported pentest report formats: PDF, DOCX, TXT, MD, CSV, JSON, XML, HTML.')
+_DEFENDER_ROOTS=(Path(r'C:\Program Files\Windows Defender'),Path(r'C:\Program Files\Microsoft\Windows Defender'),Path(r'C:\ProgramData\Microsoft\Windows Defender\Platform'))
+def _defender_executable()->Path|None:
+ if os.name!='nt':return None
+ found=[]
+ for root in _DEFENDER_ROOTS:
+  if not root.is_dir():continue
+  direct=root/'MpCmdRun.exe'
+  if direct.is_file():found.append(direct)
+  for child in root.glob('*/MpCmdRun.exe'):
+   if child.is_file():found.append(child)
+ if not found:return None
+ chosen=sorted(found)[-1].resolve()
+ if chosen.name!='MpCmdRun.exe':return None
+ for root in _DEFENDER_ROOTS:
+  try:
+   if root.is_dir() and chosen.is_relative_to(root.resolve()):return chosen
+  except (OSError,ValueError):continue
+ return None
 def _defender_scan_bytes(name:str,data:bytes)->str:
- if os.name!='nt':return 'not_available'
- mpcmd=None
- candidates=[]
- for base in (os.environ.get('ProgramFiles',''),os.environ.get('ProgramData','')):
-  if base:candidates+=list(Path(base).glob('Windows Defender/MpCmdRun.exe'))+list(Path(base).glob('Microsoft/Windows Defender/Platform/*/MpCmdRun.exe'))
- if candidates:mpcmd=str(sorted(candidates)[-1])
- if not mpcmd:return 'not_available'
+ mpcmd=_defender_executable()
+ if mpcmd is None:return 'not_available'
  tmp=Path(tempfile.gettempdir())/('hms_'+secrets.token_hex(8)+'_'+_safe_name(name));tmp.write_bytes(data)
  try:
-  r=subprocess.run([mpcmd,'-Scan','-ScanType','3','-File',str(tmp),'-DisableRemediation'],capture_output=True,text=True,timeout=120)
+  r=subprocess.run([str(mpcmd),'-Scan','-ScanType','3','-File',str(tmp),'-DisableRemediation'],capture_output=True,text=True,timeout=120)
   if r.returncode==2:raise ValueError('Microsoft Defender reported a threat in the uploaded report. Upload rejected.')
   return 'clean' if r.returncode==0 else 'scan_unknown'
  finally:
@@ -2509,6 +2522,12 @@ def _scan_targets(raw:str,profile:str='standard',credentialed:bool=False)->list[
    return ips[:8] or [raw]
  except Exception as e:raise HTTPException(400,str(e))
 
+def _scanner_tls_context():
+ ctx=ssl.create_default_context()
+ ctx.minimum_version=ssl.TLSVersion.TLSv1_2
+ ctx.check_hostname=False
+ ctx.verify_mode=ssl.CERT_NONE
+ return ctx
 def _tcp_probe(host:str,port:int,timeout=.35)->dict|None:
  try:
   with socket.create_connection((host,port),timeout=timeout) as sock:
@@ -2516,7 +2535,7 @@ def _tcp_probe(host:str,port:int,timeout=.35)->dict|None:
    if port in (80,8080,8443,443):
     try:
      if port in (443,8443):
-      ctx=ssl.create_default_context();ctx.check_hostname=False;ctx.verify_mode=ssl.CERT_NONE
+      ctx=_scanner_tls_context()
       with ctx.wrap_socket(sock,server_hostname=host) as ss:
        ss.sendall(b'HEAD / HTTP/1.0\r\nHost: '+host.encode(errors='ignore')+b'\r\nUser-Agent: HiveMindSecurity/0.6.1\r\n\r\n');banner=ss.recv(2048).decode(errors='replace')
        return {'port':port,'service':SCAN_PORTS.get(port,'tcp'),'banner':banner[:800]}
@@ -2530,7 +2549,7 @@ def _tcp_probe(host:str,port:int,timeout=.35)->dict|None:
 
 def _tls_info(host:str,port:int)->dict:
  try:
-  ctx=ssl.create_default_context();ctx.check_hostname=False;ctx.verify_mode=ssl.CERT_NONE
+  ctx=_scanner_tls_context()
   with socket.create_connection((host,port),timeout=2) as raw:
    with ctx.wrap_socket(raw,server_hostname=host) as s:
     cert=s.getpeercert();return {'protocol':s.version(),'cipher':s.cipher()[0] if s.cipher() else '', 'subject':str(cert.get('subject',''))[:500],'notAfter':cert.get('notAfter','')}
@@ -2570,7 +2589,10 @@ def _credentialed_scan(host:str,cred:dict)->tuple[dict,list[dict]]:
    import paramiko, io, base64
    cli=paramiko.SSHClient()
    if hms_security.ssh_host_key_verification_disabled(cred):
-    cli.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    class _ExplicitOptOut(paramiko.MissingHostKeyPolicy):
+     def missing_host_key(self, client, hostname, key):
+      client.get_host_keys().add(hostname, key.get_name(), key)
+    cli.set_missing_host_key_policy(_ExplicitOptOut())
     find.append({'title':'SSH host-key verification disabled','severity':'medium','asset':host,'category':'Transport Security','description':'This credential profile or HMS_SSH_INSECURE_HOST_KEY explicitly opts out of SSH host-key verification. A machine-in-the-middle can capture the scan credential.','evidence':host,'remediation':'Remove the opt-out and pin the host key SHA256 or add it to the data directory ssh_known_hosts file.'})
    else:
     known=DATA/'ssh_known_hosts'
@@ -3603,9 +3625,18 @@ def tb_jwt(x:ToolboxInput):
  except Exception as e:raise HTTPException(400,str(e))
  return save_tool('jwt',x.value[:80],o)
 @app.post('/api/toolbox/regex')
+def _bounded_pattern(pattern:str)->str:
+ if not isinstance(pattern,str) or not pattern or len(pattern)>80:raise ValueError('Pattern must be 1 to 80 characters.')
+ if pattern.count('(')>6 or len(re.findall(r'[*+{]',pattern))>6:raise ValueError('Pattern is too complex.')
+ if re.search(r'\([^)]*[+*][^)]*\)[+*{]',pattern):raise ValueError('Nested repetition is not allowed.')
+ return pattern
 def tb_regex(x:ToolboxInput):
- try:r=re.compile(x.operation);matches=[m.group(0) for m in r.finditer(x.value)][:200]
- except Exception as e:raise HTTPException(400,str(e))
+ try:
+  pattern=_bounded_pattern(x.operation)
+  compiled=re.compile(pattern)
+  sample=x.value[:20000]
+  matches=[m.group(0) for m in compiled.finditer(sample)][:200]
+ except Exception as e:raise HTTPException(400,'Pattern was rejected.') from e
  return save_tool('regex',x.operation,{'matches':matches,'count':len(matches)})
 @app.post('/api/toolbox/query-builder')
 def tb_query(x:ToolboxInput):
@@ -3673,7 +3704,13 @@ AUTO_BACKUP_KEEP=7
 AUTO_BACKUP_INTERVAL_SECONDS=24*60*60
 
 def _backup_name_ok(name:str)->bool:
- return bool(name==Path(name).name and re.fullmatch(r'[A-Za-z0-9_.-]+\.zip',name))
+ if not isinstance(name,str) or name!=Path(name).name or len(name)>180 or not name.endswith('.zip'):return False
+ stem=name[:-4]
+ return bool(stem) and all(ch.isalnum() or ch in '_.-' for ch in stem)
+def _path_inside(base:Path, candidate:Path)->Path:
+ root=base.resolve(); target=candidate.resolve()
+ if not target.is_relative_to(root):raise HTTPException(400,'Path escapes the allowed directory.')
+ return target
 
 def _prune_auto_backups(keep:int=AUTO_BACKUP_KEEP):
  files=sorted(BACKUPS.glob(f'{AUTO_BACKUP_PREFIX}_*.zip'),key=lambda x:x.stat().st_mtime,reverse=True)
@@ -3723,7 +3760,7 @@ def _validate_restore_zip(path:Path):
     total+=max(0,info.file_size)
     if total>BACKUP_MAX_BYTES:raise HTTPException(413,'Backup expands beyond the 1 GB restore safety limit.')
     if not info.is_dir():
-     out=stage/name;out.parent.mkdir(parents=True,exist_ok=True)
+     out=_path_inside(stage, stage/name);out.parent.mkdir(parents=True,exist_ok=True)
      with z.open(info) as src,open(out,'wb') as dst:
       while True:
        chunk=src.read(1024*1024)
@@ -3935,7 +3972,7 @@ async def _start_automatic_backup_worker():
 def backup_delete(backup_name:str,request:Request):
  _require_admin(request)
  if not _backup_name_ok(backup_name):raise HTTPException(400,'Invalid backup name.')
- path=BACKUPS/backup_name
+ path=_path_inside(BACKUPS, BACKUPS/backup_name)
  if not path.exists():raise HTTPException(404,'Backup not found.')
  try:
   size=path.stat().st_size
@@ -3948,7 +3985,7 @@ def backup_delete(backup_name:str,request:Request):
 def restore_existing(backup_name:str,request:Request):
  _require_admin(request)
  if not _backup_name_ok(backup_name):raise HTTPException(400,'Invalid backup name.')
- path=BACKUPS/backup_name
+ path=_path_inside(BACKUPS, BACKUPS/backup_name)
  if not path.exists():raise HTTPException(404,'Backup not found.')
  return _apply_restore(path,request)
 

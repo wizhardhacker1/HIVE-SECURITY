@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HIVE SECURITY - Secure Portal</title>
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="theme-color" content="#090909">
+  <link rel="stylesheet" href="/static/style.css?v=0.7.44">
+  <script defer src="/static/login.js?v=0.7.44"></script>
+</head>
+<body class="loginbody">
+  <div class="loginwrap">
+    <div class="loginbrand">
+      <img src="/static/logo.svg" alt="HIVE SECURITY">
+      <div><h1>HIVE SECURITY</h1><p>Secure local operations portal</p></div>
+    </div>
+    <div class="card loginbox">
+      <h2 id="lh">Sign in</h2>
+      <p class="muted" id="ld">Authentication is required before operational data can be accessed.</p>
+      <label for="lu">Username</label>
+      <input id="lu" value="admin" autocomplete="username">
+      <label for="lp">Password</label>
+      <input id="lp" type="password" autocomplete="current-password">
+      <label id="lconfirmLabel" for="lpc" style="display:none">Confirm Password</label>
+      <input id="lpc" type="password" autocomplete="new-password" style="display:none">
+      <label id="ltokenLabel" for="ltoken" style="display:none">One-time setup token</label>
+      <input id="ltoken" type="password" autocomplete="off" style="display:none">
+      <button id="lb" type="button">Sign in</button>
+      <div id="le" class="badtext" role="alert" aria-live="polite"></div>
+      <p id="loginStatus" class="muted small">Checking local HIVE service…</p>
+      <p class="muted small">The portal binds to 127.0.0.1 by default. Sessions use HttpOnly SameSite cookies and state-changing requests are CSRF protected.</p>
+      <noscript><div class="badtext">JavaScript is disabled in this browser. HIVE SECURITY requires JavaScript for the local portal.</div></noscript>
+    </div>
+  </div>
+</body>
+</html>

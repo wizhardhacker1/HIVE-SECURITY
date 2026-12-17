@@ -1,0 +1,1071 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "hive-security-installers",
+  "documentNamespace": "https://github.com/wizhardhacker1/HIVE-SECURITY/checksums/sbom",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-runtime-annotated-doc",
+      "name": "annotated-doc",
+      "versionInfo": "0.0.7",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-annotated-types",
+      "name": "annotated-types",
+      "versionInfo": "0.8.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-anyio",
+      "name": "anyio",
+      "versionInfo": "4.16.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-argon2-cffi",
+      "name": "argon2-cffi",
+      "versionInfo": "25.1.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-argon2-cffi-bindings",
+      "name": "argon2-cffi-bindings",
+      "versionInfo": "26.2.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-bcrypt",
+      "name": "bcrypt",
+      "versionInfo": "5.1.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-boto3",
+      "name": "boto3",
+      "versionInfo": "1.45.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-botocore",
+      "name": "botocore",
+      "versionInfo": "1.45.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-certifi",
+      "name": "certifi",
+      "versionInfo": "2026.11.20",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-cffi",
+      "name": "cffi",
+      "versionInfo": "2.1.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-charset-normalizer",
+      "name": "charset-normalizer",
+      "versionInfo": "3.5.3",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-click",
+      "name": "click",
+      "versionInfo": "8.5.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-cryptography",
+      "name": "cryptography",
+      "versionInfo": "50.0.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-fastapi",
+      "name": "fastapi",
+      "versionInfo": "0.168.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-google-auth",
+      "name": "google-auth",
+      "versionInfo": "2.63.7",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-h11",
+      "name": "h11",
+      "versionInfo": "0.16.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-httpcore",
+      "name": "httpcore",
+      "versionInfo": "1.0.9",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-httptools",
+      "name": "httptools",
+      "versionInfo": "0.9.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-httpx",
+      "name": "httpx",
+      "versionInfo": "0.29.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-idna",
+      "name": "idna",
+      "versionInfo": "3.22",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-invoke",
+      "name": "invoke",
+      "versionInfo": "3.0.3",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-jmespath",
+      "name": "jmespath",
+      "versionInfo": "1.1.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-lxml",
+      "name": "lxml",
+      "versionInfo": "6.2.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-opentelemetry-api",
+      "name": "opentelemetry-api",
+      "versionInfo": "1.46.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-paramiko",
+      "name": "paramiko",
+      "versionInfo": "4.0.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pillow",
+      "name": "pillow",
+      "versionInfo": "13.0.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pyasn1",
+      "name": "pyasn1",
+      "versionInfo": "0.6.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pyasn1-modules",
+      "name": "pyasn1-modules",
+      "versionInfo": "0.4.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pycparser",
+      "name": "pycparser",
+      "versionInfo": "3.12 ; implementation_name != 'PyPy'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pydantic",
+      "name": "pydantic",
+      "versionInfo": "2.14.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pydantic-core",
+      "name": "pydantic-core",
+      "versionInfo": "2.50.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pynacl",
+      "name": "pynacl",
+      "versionInfo": "1.6.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pypdf",
+      "name": "pypdf",
+      "versionInfo": "6.21.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pyspnego",
+      "name": "pyspnego",
+      "versionInfo": "0.13.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-python-dateutil",
+      "name": "python-dateutil",
+      "versionInfo": "4.0.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-python-docx",
+      "name": "python-docx",
+      "versionInfo": "1.2.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-python-dotenv",
+      "name": "python-dotenv",
+      "versionInfo": "1.2.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-python-multipart",
+      "name": "python-multipart",
+      "versionInfo": "0.0.34",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pywinrm",
+      "name": "pywinrm",
+      "versionInfo": "0.5.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-pyyaml",
+      "name": "pyyaml",
+      "versionInfo": "6.0.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-reportlab",
+      "name": "reportlab",
+      "versionInfo": "4.5.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-requests",
+      "name": "requests",
+      "versionInfo": "2.34.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-requests-ntlm",
+      "name": "requests-ntlm",
+      "versionInfo": "1.3.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-s3transfer",
+      "name": "s3transfer",
+      "versionInfo": "0.19.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-sspilib",
+      "name": "sspilib",
+      "versionInfo": "0.6.0 ; sys_platform == 'win32'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-starlette",
+      "name": "starlette",
+      "versionInfo": "1.10.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-typing-extensions",
+      "name": "typing-extensions",
+      "versionInfo": "4.16.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-typing-inspection",
+      "name": "typing-inspection",
+      "versionInfo": "0.4.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-tzdata",
+      "name": "tzdata",
+      "versionInfo": "2026.6",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-urllib3",
+      "name": "urllib3",
+      "versionInfo": "2.8.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-uvicorn",
+      "name": "uvicorn",
+      "versionInfo": "0.58.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-uvloop",
+      "name": "uvloop",
+      "versionInfo": "0.24.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-watchfiles",
+      "name": "watchfiles",
+      "versionInfo": "1.3.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-websockets",
+      "name": "websockets",
+      "versionInfo": "17.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-runtime-xmltodict",
+      "name": "xmltodict",
+      "versionInfo": "1.1.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked runtime dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-altgraph",
+      "name": "altgraph",
+      "versionInfo": "0.17.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-annotated-doc",
+      "name": "annotated-doc",
+      "versionInfo": "0.0.7",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-annotated-types",
+      "name": "annotated-types",
+      "versionInfo": "0.8.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-anyio",
+      "name": "anyio",
+      "versionInfo": "4.16.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-argon2-cffi",
+      "name": "argon2-cffi",
+      "versionInfo": "25.1.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-argon2-cffi-bindings",
+      "name": "argon2-cffi-bindings",
+      "versionInfo": "26.2.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-bcrypt",
+      "name": "bcrypt",
+      "versionInfo": "5.1.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-boto3",
+      "name": "boto3",
+      "versionInfo": "1.45.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-botocore",
+      "name": "botocore",
+      "versionInfo": "1.45.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-certifi",
+      "name": "certifi",
+      "versionInfo": "2026.11.20",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-cffi",
+      "name": "cffi",
+      "versionInfo": "2.1.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-charset-normalizer",
+      "name": "charset-normalizer",
+      "versionInfo": "3.5.3",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-click",
+      "name": "click",
+      "versionInfo": "8.5.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-cryptography",
+      "name": "cryptography",
+      "versionInfo": "50.0.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-fastapi",
+      "name": "fastapi",
+      "versionInfo": "0.168.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-google-auth",
+      "name": "google-auth",
+      "versionInfo": "2.63.7",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-h11",
+      "name": "h11",
+      "versionInfo": "0.16.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-httpcore",
+      "name": "httpcore",
+      "versionInfo": "1.0.9",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-httptools",
+      "name": "httptools",
+      "versionInfo": "0.9.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-httpx",
+      "name": "httpx",
+      "versionInfo": "0.29.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-idna",
+      "name": "idna",
+      "versionInfo": "3.22",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-invoke",
+      "name": "invoke",
+      "versionInfo": "3.0.3",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-jmespath",
+      "name": "jmespath",
+      "versionInfo": "1.1.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-lxml",
+      "name": "lxml",
+      "versionInfo": "6.2.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-macholib",
+      "name": "macholib",
+      "versionInfo": "1.16.4 ; sys_platform == 'darwin'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-opentelemetry-api",
+      "name": "opentelemetry-api",
+      "versionInfo": "1.46.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-packaging",
+      "name": "packaging",
+      "versionInfo": "26.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-paramiko",
+      "name": "paramiko",
+      "versionInfo": "4.0.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pefile",
+      "name": "pefile",
+      "versionInfo": "2024.8.26 ; sys_platform == 'win32'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pillow",
+      "name": "pillow",
+      "versionInfo": "13.0.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pyasn1",
+      "name": "pyasn1",
+      "versionInfo": "0.6.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pyasn1-modules",
+      "name": "pyasn1-modules",
+      "versionInfo": "0.4.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pycparser",
+      "name": "pycparser",
+      "versionInfo": "3.12 ; implementation_name != 'PyPy'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pydantic",
+      "name": "pydantic",
+      "versionInfo": "2.14.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pydantic-core",
+      "name": "pydantic-core",
+      "versionInfo": "2.50.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pyinstaller",
+      "name": "pyinstaller",
+      "versionInfo": "6.22.3",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pyinstaller-hooks-contrib",
+      "name": "pyinstaller-hooks-contrib",
+      "versionInfo": "2026.11",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pynacl",
+      "name": "pynacl",
+      "versionInfo": "1.6.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pypdf",
+      "name": "pypdf",
+      "versionInfo": "6.21.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pyspnego",
+      "name": "pyspnego",
+      "versionInfo": "0.13.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-python-dateutil",
+      "name": "python-dateutil",
+      "versionInfo": "4.0.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-python-docx",
+      "name": "python-docx",
+      "versionInfo": "1.2.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-python-dotenv",
+      "name": "python-dotenv",
+      "versionInfo": "1.2.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-python-multipart",
+      "name": "python-multipart",
+      "versionInfo": "0.0.34",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pywin32-ctypes",
+      "name": "pywin32-ctypes",
+      "versionInfo": "0.2.3 ; sys_platform == 'win32'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pywinrm",
+      "name": "pywinrm",
+      "versionInfo": "0.5.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-pyyaml",
+      "name": "pyyaml",
+      "versionInfo": "6.0.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-reportlab",
+      "name": "reportlab",
+      "versionInfo": "4.5.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-requests",
+      "name": "requests",
+      "versionInfo": "2.34.2",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-requests-ntlm",
+      "name": "requests-ntlm",
+      "versionInfo": "1.3.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-s3transfer",
+      "name": "s3transfer",
+      "versionInfo": "0.19.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-setuptools",
+      "name": "setuptools",
+      "versionInfo": "84.2.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-sspilib",
+      "name": "sspilib",
+      "versionInfo": "0.6.0 ; sys_platform == 'win32'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-starlette",
+      "name": "starlette",
+      "versionInfo": "1.10.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-typing-extensions",
+      "name": "typing-extensions",
+      "versionInfo": "4.16.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-typing-inspection",
+      "name": "typing-inspection",
+      "versionInfo": "0.4.5",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-tzdata",
+      "name": "tzdata",
+      "versionInfo": "2026.6",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-urllib3",
+      "name": "urllib3",
+      "versionInfo": "2.8.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-uvicorn",
+      "name": "uvicorn",
+      "versionInfo": "0.58.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-uvloop",
+      "name": "uvloop",
+      "versionInfo": "0.24.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-watchfiles",
+      "name": "watchfiles",
+      "versionInfo": "1.3.0",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-websockets",
+      "name": "websockets",
+      "versionInfo": "17.4",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    },
+    {
+      "SPDXID": "SPDXRef-windows-xmltodict",
+      "name": "xmltodict",
+      "versionInfo": "1.1.1",
+      "supplier": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "comment": "Hash-locked windows dependency shipped in the installers."
+    }
+  ]
+}

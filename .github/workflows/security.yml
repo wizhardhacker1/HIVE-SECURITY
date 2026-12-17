@@ -9,6 +9,28 @@ permissions:
   contents: read
 
 jobs:
+  build-installers:
+    name: build-installers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Build all four installers from hive/ and verify the committed archives
+        run: |
+          set -euo pipefail
+          python3 scripts/build_installers.py --check
+          {
+            echo "## Installer checksums"
+            echo
+            echo "commit ${GITHUB_SHA}"
+            echo
+            echo '```'
+            cat checksums/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   archive-hygiene:
     name: archive-hygiene
     runs-on: ubuntu-latest
@@ -58,7 +80,7 @@ jobs:
             semgrep scan --config p/python --config p/owasp-top-ten \
               --severity ERROR --severity WARNING \
               --metrics off --json --quiet \
-              /src/scan-src /src/security /src/scripts > semgrep.json
+              /src/scan-src /src/hive /src/security /src/scripts > semgrep.json
           code=$?
           if [ "$code" -ge 2 ]; then
             echo "semgrep failed to scan (exit $code)" >&2
@@ -197,4 +219,4 @@ jobs:
       - name: Install the locked runtime
         run: python -m pip install --require-hashes -r requirements/runtime.lock
       - name: Security control tests
-        run: python -m unittest tests.test_security_controls
+        run: python -m unittest discover -s tests -v

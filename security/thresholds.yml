@@ -1,0 +1,52 @@
+# Deploy-gate thresholds for this repository.
+# Any CRITICAL or HIGH finding blocks. DAST blocks on High risk at any
+# confidence. There is no grace period and no soft-fail.
+# Changing this file changes what the approval signature claims was enforced.
+fail_severities: [CRITICAL, HIGH]
+
+sast:
+  block: [CRITICAL, HIGH]
+  warn: [MEDIUM]
+
+# Dependency, container, and IaC findings. Every CRITICAL or HIGH result
+# blocks unless a valid, unexpired exception covers its id. Unfixed
+# findings are not exempt.
+trivy:
+  block: [CRITICAL, HIGH]
+
+# ZAP riskcode: 3 = High, 2 = Medium, 1 = Low, 0 = Informational.
+# High risk blocks at every confidence value.
+dast:
+  block_min_riskcode: 3
+  warn_riskcode: 2
+
+secrets:
+  block_any_finding: true
+  # Shipped key material and databases are not exception-eligible.
+  exceptions_allowed: false
+
+iac:
+  block: [CRITICAL, HIGH]
+
+dockerfile:
+  hadolint_failure_threshold: error
+
+exceptions:
+  max_days:
+    CRITICAL: 30
+    HIGH: 90
+    MEDIUM: 90
+    LOW: 90
+
+# Job names that must succeed before an approval signature can be minted.
+# verify_approval.py rejects a signature whose scan list differs.
+required_scans:
+  - policy-tests
+  - exception-policy
+  - secrets-scan
+  - sast
+  - dependency-scan
+  - iac-scan
+  - dockerfile-policy
+  - container-scan
+  - dast-baseline

@@ -11,3 +11,10 @@ useDefault = true
 [[allowlists]]
 description = "Withdrawn Windows installer .hms.key blob still present in git history"
 paths = ['''(^|/)data/\.hms\.key$''']
+
+# The archive scanner matches PEM banners. Older revisions of that scanner
+# contained the banner text itself, so a full-history scan would report it.
+# This allowlist is limited to that one file. Release archives are not covered.
+[[allowlists]]
+description = "PEM banner text in the archive secret scanner"
+paths = ['''(^|/)scripts/release_secret_gate\.py$''']

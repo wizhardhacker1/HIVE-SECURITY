@@ -3,11 +3,13 @@ title = "HIVE SECURITY gitleaks config"
 [extend]
 useDefault = true
 
-# The only allowlisted secret is the withdrawn installer Fernet key.
-# Every historical copy is the same 44-byte file. Its git blob id is
-# f76f4cb3e4fa54a1f355fd0e2a07f1fe3a965bce. The key bytes are not stored
-# in this file. Gitleaks does not open zip members, so the history job
-# extracts that member and scans it here. Any other path still fails.
-[[allowlists]]
-description = "Withdrawn Windows installer .hms.key blob still present in git history"
-paths = ['''(^|/)data/\.hms\.key$''']
+# Detect Fernet material in data/.hms.key. This rule has no path allowlist.
+# scripts/gitleaks_gate.py keeps a finding only when the secret's SHA-256 is
+# the withdrawn installer fingerprint and its git blob id is
+# f76f4cb3e4fa54a1f355fd0e2a07f1fe3a965bce. A different file at that path fails.
+[[rules]]
+id = "hive-hms-key-file"
+description = "Fernet key material in a data/.hms.key file"
+regex = '''[A-Za-z0-9_-]{43}='''
+path = '''(^|/)data/\.hms\.key$'''
+entropy = 3

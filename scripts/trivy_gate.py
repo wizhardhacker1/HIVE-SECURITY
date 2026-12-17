@@ -49,16 +49,23 @@ def blocking(vuln: dict) -> str | None:
     return None
 
 
-def findings_from_report(path: Path) -> list[str]:
+def walk(path: Path) -> tuple[list[str], list[str]]:
     data = json.loads(path.read_text(encoding="utf-8"))
-    found: list[str] = []
+    blocked: list[str] = []
+    unfixed_high: list[str] = []
     for result in data.get("Results") or []:
         target = result.get("Target") or path.name
         for vuln in result.get("Vulnerabilities") or []:
             label = blocking(vuln)
             if label:
-                found.append(f"{target}: {label}")
-    return found
+                blocked.append(f"{target}: {label}")
+                continue
+            severity = str(vuln.get("Severity") or "").upper()
+            if severity == "HIGH":
+                vid = vuln.get("VulnerabilityID") or "finding"
+                pkg = vuln.get("PkgName") or ""
+                unfixed_high.append(f"{target}: {vid} {pkg} HIGH unfixed")
+    return blocked, unfixed_high
 
 
 def main(argv: list[str]) -> int:
@@ -67,8 +74,13 @@ def main(argv: list[str]) -> int:
         return 2
     ignore = Path(argv[1])
     problems = check_ignore(ignore, date.today())
+    unfixed: list[str] = []
     for report in argv[2:]:
-        problems.extend(findings_from_report(Path(report)))
+        blocked, leftover = walk(Path(report))
+        problems.extend(blocked)
+        unfixed.extend(leftover)
+    for item in unfixed:
+        print(f"Trivy remaining {item}")
     if problems:
         print("Trivy gate failed:", file=sys.stderr)
         for item in problems:

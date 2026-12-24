@@ -1,10 +1,11 @@
 # Trivy exceptions for this repository.
-# There are none. A future exception must be one vulnerability id, an expiry,
-# and a reason on the following comment line:
-#   CVE-YYYY-NNNN exp:YYYY-MM-DD
-#   # reason: ...
+# There are none. A future exception is one vulnerability id, an expiry, and
+# a non-empty justification on the same line:
+#   CVE-YYYY-NNNN exp:YYYY-MM-DD justification: why this exception exists
 # The date is the last day the exception is valid (UTC). scripts/trivy_gate.py
-# rejects a line with no expiry and an expiry that has already passed.
+# rejects a missing expiry, an expiry that has already passed, and an empty
+# justification.
 # Do not add an entry to hide an unfixed finding. Unfixed HIGH results are
-# reported and do not fail the gate. Every CRITICAL result fails, and every
-# HIGH or CRITICAL result with a fixed version fails.
+# reported and do not fail the vulnerability gate. Every CRITICAL result fails,
+# and every HIGH or CRITICAL result with a fixed version fails. Dockerfile and
+# compose misconfigurations fail on HIGH and CRITICAL.

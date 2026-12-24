@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,12 +27,24 @@ BLOB = "f76f4cb3e4fa54a1f355fd0e2a07f1fe3a965bce"
 KNOWN_RULE = "hive-hms-key-file"
 
 
+def git_blob_id(raw: bytes) -> str:
+    """Return the git blob id. Git defines that id as SHA-1 of the blob object."""
+    completed = subprocess.run(
+        ["git", "hash-object", "--stdin"],
+        input=raw,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        return ""
+    return completed.stdout.decode().strip()
+
+
 def allowed_secret(secret: str) -> bool:
     raw = secret.encode()
     if hashlib.sha256(raw).hexdigest() != FINGERPRINT:
         return False
-    header = f"blob {len(raw)}\0".encode()
-    return hashlib.sha1(header + raw).hexdigest() == BLOB
+    return git_blob_id(raw) == BLOB
 
 
 def load_findings(path: Path) -> list[dict]:

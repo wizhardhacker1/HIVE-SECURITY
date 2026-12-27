@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Fail Trivy JSON on every CRITICAL finding and on HIGH findings that have a fix.
 
-Also checks security/trivyignore: every entry needs an unexpired exp: date.
-An empty ignore file is valid.
+Misconfiguration results block on HIGH and CRITICAL. Vulnerability HIGH
+results still block only when a fix is available.
+
+security/trivyignore: every entry needs an unexpired exp: date and a
+non-empty justification. An empty ignore file is valid.
 """
 from __future__ import annotations
 
@@ -20,9 +23,15 @@ def check_ignore(path: Path, today: date) -> list[str]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        parts = line.split()
-        if len(parts) != 2 or not parts[1].startswith("exp:"):
-            problems.append(f"{path}:{lineno}: exception must be 'ID exp:YYYY-MM-DD'")
+        parts = line.split(None, 2)
+        if len(parts) < 3 or not parts[1].startswith("exp:") or not parts[2].startswith("justification:"):
+            problems.append(
+                f"{path}:{lineno}: exception must be 'ID exp:YYYY-MM-DD justification: reason'"
+            )
+            continue
+        reason = parts[2][len("justification:"):].strip()
+        if not reason:
+            problems.append(f"{path}:{lineno}: justification is empty")
             continue
         try:
             expires = datetime.strptime(parts[1][4:], "%Y-%m-%d").date()
@@ -49,6 +58,18 @@ def blocking(vuln: dict) -> str | None:
     return None
 
 
+def misconfig_blocking(item: dict) -> str | None:
+    severity = str(item.get("Severity") or "").upper()
+    status = str(item.get("Status") or "FAIL").upper()
+    if status not in {"FAIL", ""}:
+        return None
+    if severity not in {"HIGH", "CRITICAL"}:
+        return None
+    vid = item.get("ID") or item.get("AVDID") or "misconfig"
+    title = item.get("Title") or ""
+    return f"{vid} {title} {severity}".strip()
+
+
 def walk(path: Path) -> tuple[list[str], list[str]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     blocked: list[str] = []
@@ -65,6 +86,10 @@ def walk(path: Path) -> tuple[list[str], list[str]]:
                 vid = vuln.get("VulnerabilityID") or "finding"
                 pkg = vuln.get("PkgName") or ""
                 unfixed_high.append(f"{target}: {vid} {pkg} HIGH unfixed")
+        for item in result.get("Misconfigurations") or []:
+            label = misconfig_blocking(item)
+            if label:
+                blocked.append(f"{target}: {label}")
     return blocked, unfixed_high
 
 

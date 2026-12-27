@@ -13,3 +13,10 @@ description = "Fernet key material in a data/.hms.key file"
 regex = '''[A-Za-z0-9_-]{43}='''
 path = '''(^|/)data/\.hms\.key$'''
 entropy = 3
+
+# The archive scanner matches PEM banners. Older revisions of that scanner
+# contained the banner text itself, so a full-history scan would report it.
+# This allowlist is limited to that one file. Release archives are not covered.
+[[allowlists]]
+description = "PEM banner text in the archive secret scanner"
+paths = ['''(^|/)scripts/release_secret_gate\.py$''']

@@ -1,0 +1,23 @@
+# Version-controlled security exceptions.
+# Sole valid approver: wizhardhacker1 (.github/pipeline-config.env).
+# An entry is active only when all of the following hold:
+#   id, severity, justification, compensating_control, owner, approver,
+#   created, expires
+#   approver is wizhardhacker1 and is not the exception owner
+#   expires is after created, not in the past (UTC), and within the
+#   maximum lifetime in security/thresholds.yml (30 days CRITICAL, 90 HIGH)
+# Expired, over-long, or incomplete entries fail the gate. They never
+# suppress a finding. Secrets and shipped key material cannot be excepted.
+# Do not add an entry to hide a current finding.
+exceptions: []
+# Example (leave commented; uncommenting a real finding id suppresses it):
+# exceptions:
+#   - id: CVE-0000-0000
+#     package: example-lib
+#     severity: HIGH
+#     justification: "No fix exists and the vulnerable code path is not reachable."
+#     compensating_control: "Network policy blocks the affected endpoint."
+#     owner: remediation-owner
+#     approver: wizhardhacker1
+#     created: 2026-12-01
+#     expires: 2026-12-31

@@ -49,12 +49,15 @@ def allowed_secret(secret: str) -> bool:
 
 def load_findings(path: Path) -> list[dict]:
     data = json.loads(path.read_text(encoding="utf-8") or "[]")
+    if data is None:
+        return []
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
-        findings = data.get("findings") or data.get("Results") or []
-        if isinstance(findings, list):
-            return findings
+        for key in ("findings", "results", "Results", "Leaks"):
+            if isinstance(data.get(key), list):
+                return data[key]
+        return []
     raise SystemExit(f"unrecognized gitleaks report: {path}")
 
 
@@ -66,13 +69,13 @@ def main(argv: list[str]) -> int:
     blocked: list[str] = []
     allowed = 0
     for finding in findings:
-        secret = finding.get("Secret") or ""
-        rule = finding.get("RuleID") or ""
+        secret = finding.get("Secret") or finding.get("secret") or ""
+        rule = finding.get("RuleID") or finding.get("rule") or ""
         if rule == KNOWN_RULE and allowed_secret(secret):
             allowed += 1
             continue
-        location = finding.get("File") or finding.get("Fingerprint") or "finding"
-        line = finding.get("StartLine")
+        location = finding.get("File") or finding.get("file") or finding.get("Fingerprint") or "finding"
+        line = finding.get("StartLine") or finding.get("startLine")
         blocked.append(f"{rule} {location}:{line}")
     if blocked:
         print("Gitleaks gate failed:", file=sys.stderr)

@@ -25,10 +25,7 @@ HIGH finding, including an unfixed HIGH.
 After pull request #1 the bases are digest-pinned, the ollama image ends on
 numeric uid `10002`, `/api/health` is public, and the current release archives
 no longer contain `.hms.key` or a database. DAST waits for HTTP 200 from
-`/api/health`. The hive image still ends with `USER hive`. A named user is not
-a numeric non-root uid, so `dockerfile-policy` keeps failing until that
-instruction is a numeric uid such as `10001`. The approval is not minted and
-nothing is deployed while that job fails.
+`/api/health`. The hive image ends with `USER 10001:10001`.
 
 This workflow sets no GitHub Environment. It does not add, remove, or invoke
 a required reviewer. If a production environment protection rule already
@@ -83,8 +80,10 @@ The job then produces three signatures, all from
 ref `refs/heads/main` (or the current ref for the in-job self-check), the
 commit SHA, and the triggering event. `cosign verify-blob-attestation
 --digest` checks that each image attestation's subject is the digest being
-deployed. `gh attestation verify` checks the file attestation, including
-`--deny-self-hosted-runners`. `verify_approval.py` then rejects a document
+deployed. `gh attestation verify` checks the file attestation twice, once
+with `--signer-workflow` and once with `--cert-identity`, because those
+flags cannot be combined. Both checks include `--deny-self-hosted-runners`.
+`verify_approval.py` then rejects a document
 whose commit, run, scan list, or digests differ.
 
 ## Deploy

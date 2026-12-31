@@ -54,6 +54,6 @@ Opt out for one profile in User Administration by clearing "Verify SSH host keys
 
 ## Container hardening
 
-Both compose files set `cap_drop: [ALL]`, `no-new-privileges`, a read-only root filesystem, a tmpfs on `/tmp`, and a process limit. The HIVE image is a multi-stage build from a digest-pinned `python:3.13-slim`. It does not install `openssh-client` or `iputils-ping`; SSH scans use Paramiko. `ca-certificates` stays, because the application fetches threat feeds over HTTPS.
+Both compose files set `cap_drop: [ALL]`, `no-new-privileges`, a read-only root filesystem, a tmpfs on `/tmp`, and a process limit. The HIVE image is a multi-stage build from a digest-pinned `python:3.13-alpine`, runs as uid `10001`, and upgrades Alpine packages during the build. It does not install `openssh-client` or `iputils-ping`; SSH scans use Paramiko. `ca-certificates` stays, because the application fetches threat feeds over HTTPS.
 
 No memory limit is set. Llama 3.2 3B needs several gigabytes, and a low limit would stop the documented local model from loading.

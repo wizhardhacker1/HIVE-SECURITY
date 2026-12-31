@@ -80,8 +80,10 @@ The job then produces three signatures, all from
 ref `refs/heads/main` (or the current ref for the in-job self-check), the
 commit SHA, and the triggering event. `cosign verify-blob-attestation
 --digest` checks that each image attestation's subject is the digest being
-deployed. `gh attestation verify` checks the file attestation, including
-`--deny-self-hosted-runners`. `verify_approval.py` then rejects a document
+deployed. `gh attestation verify` checks the file attestation twice, once
+with `--signer-workflow` and once with `--cert-identity`, because those
+flags cannot be combined. Both checks include `--deny-self-hosted-runners`.
+`verify_approval.py` then rejects a document
 whose commit, run, scan list, or digests differ.
 
 ## Deploy

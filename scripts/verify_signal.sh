@@ -74,9 +74,16 @@ verify_digest_attestation "${ollama_attest}" "${expect_ollama}"
 
 verified=0
 for _attempt in 1 2 3 4 5 6; do
+  # gh attestation verify rejects --signer-workflow and --cert-identity together.
+  # Check both identities separately so neither constraint is dropped.
   if gh attestation verify "${approval}" \
     --repo "${repository}" \
     --signer-workflow "${repository}/${workflow_path}" \
+    --cert-oidc-issuer "${issuer}" \
+    --source-ref "${require_ref}" \
+    --deny-self-hosted-runners \
+  && gh attestation verify "${approval}" \
+    --repo "${repository}" \
     --cert-identity "${identity}" \
     --cert-oidc-issuer "${issuer}" \
     --source-ref "${require_ref}" \

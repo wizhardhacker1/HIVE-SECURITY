@@ -25,10 +25,7 @@ HIGH finding, including an unfixed HIGH.
 After pull request #1 the bases are digest-pinned, the ollama image ends on
 numeric uid `10002`, `/api/health` is public, and the current release archives
 no longer contain `.hms.key` or a database. DAST waits for HTTP 200 from
-`/api/health`. The hive image still ends with `USER hive`. A named user is not
-a numeric non-root uid, so `dockerfile-policy` keeps failing until that
-instruction is a numeric uid such as `10001`. The approval is not minted and
-nothing is deployed while that job fails.
+`/api/health`. The hive image ends with `USER 10001:10001`.
 
 This workflow sets no GitHub Environment. It does not add, remove, or invoke
 a required reviewer. If a production environment protection rule already

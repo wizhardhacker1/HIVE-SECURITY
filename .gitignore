@@ -6,3 +6,6 @@ __pycache__/
 scan-src/
 *.egg-info/
 .pytest_cache/
+.coverage
+coverage.json
+htmlcov/

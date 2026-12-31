@@ -964,3 +964,9 @@ It intentionally does not provide automated malware deployment, destructive expl
 **One operational picture. One security workspace. Local-first.**
 
 **HIVE SECURITY**
+
+---
+
+## Coverage upload
+
+Pushes to `main` run the security tests with coverage and POST `totals.percent_covered` to Overwatch at `{OVERWATCH_URL}/api/coverage/ingest`. Set the GitHub Actions secrets `OVERWATCH_URL`, `OVERWATCH_USER`, `OVERWATCH_BOT_ID`, and `OVERWATCH_BOT_SECRET`. If any secret is missing, the upload is skipped. Upload runs only on push to `main`.
